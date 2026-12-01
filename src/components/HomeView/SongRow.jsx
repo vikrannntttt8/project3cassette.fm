@@ -14,10 +14,10 @@ export default function SongRow({ song, index, isActive, isPlaying, onPlay, onAd
   return (
     <div
       onClick={onPlay}
-      className={`group flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-150 cursor-pointer min-h-[48px] select-none ${
+      className={`group flex items-center gap-3 px-2 py-2.5 border-b border-white/[0.06] transition-colors duration-150 cursor-pointer min-h-[52px] select-none ${
         isActive
-          ? 'bg-accent/15 text-accent border border-accent/20'
-          : 'bg-[#18181a]/40 hover:bg-[#18181a] text-white border border-transparent hover:border-white/5'
+          ? 'bg-accent/10 text-accent rounded-xl border-transparent'
+          : 'hover:bg-white/[0.04] text-white'
       }`}
     >
       {/* Index / Play indicator */}

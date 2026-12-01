@@ -219,6 +219,76 @@ export function PlayerProvider({ children }) {
   // ── Sync Playback Speed and Pitch Preserving with Audio Elements ──
   const settings = useSettings();
 
+  // ── Web Audio API Graph (Real VU Analyser, Tape Warmth EQ, Normalize Compressor) ──
+  const [tapeWarmth, setTapeWarmth] = useState(false);
+  const [analyserNode, setAnalyserNode] = useState(null);
+  const audioCtxRef = useRef(null);
+  const sourceNodeRef = useRef(null);
+  const tapeFilterRef = useRef(null);
+  const compressorRef = useRef(null);
+
+  const initWebAudio = useCallback(() => {
+    const a = audioElementRef.current;
+    if (!a || typeof window === 'undefined') return;
+    try {
+      if (!audioCtxRef.current) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const src = ctx.createMediaElementSource(a);
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = tapeWarmth ? 3800 : 20000;
+        filter.Q.value = 0.7;
+
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = settings.normalizeAudio ? -24 : 0;
+        comp.knee.value = 30;
+        comp.ratio.value = settings.normalizeAudio ? 6 : 1;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.25;
+
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.78;
+
+        src.connect(filter);
+        filter.connect(comp);
+        comp.connect(analyser);
+        analyser.connect(ctx.destination);
+
+        audioCtxRef.current = ctx;
+        sourceNodeRef.current = src;
+        tapeFilterRef.current = filter;
+        compressorRef.current = comp;
+        setAnalyserNode(analyser);
+      }
+      if (audioCtxRef.current?.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+    } catch (err) {
+      console.warn('[WebAudio] Graph init skipped:', err.message);
+    }
+  }, [tapeWarmth, settings.normalizeAudio]);
+
+  useEffect(() => {
+    if (tapeFilterRef.current && audioCtxRef.current) {
+      tapeFilterRef.current.frequency.setTargetAtTime(
+        tapeWarmth ? 3800 : 20000,
+        audioCtxRef.current.currentTime,
+        0.05
+      );
+    }
+  }, [tapeWarmth]);
+
+  useEffect(() => {
+    if (compressorRef.current && audioCtxRef.current) {
+      const active = settings.normalizeAudio !== false;
+      compressorRef.current.threshold.setTargetAtTime(active ? -24 : 0, audioCtxRef.current.currentTime, 0.05);
+      compressorRef.current.ratio.setTargetAtTime(active ? 6 : 1, audioCtxRef.current.currentTime, 0.05);
+    }
+  }, [settings.normalizeAudio]);
+
   useEffect(() => {
     const a = audioElementRef.current;
     if (a) {
@@ -615,11 +685,12 @@ export function PlayerProvider({ children }) {
       if (!streamUrl && targetVideoId) {
         const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
         const codec = settings.audioCodec && settings.audioCodec !== 'auto' ? settings.audioCodec : (isAndroid ? 'mp4' : 'auto');
-        fetch(apiUrl(`/api/stream/${targetVideoId}?format=json&quality=${audioQuality}&codec=${codec}`))
+        const effectiveQuality = settings.dataSaver ? 'datasaver' : audioQuality;
+        fetch(apiUrl(`/api/stream/${targetVideoId}?format=json&quality=${effectiveQuality}&codec=${codec}`))
           .then((r) => (r.ok ? r.json() : null))
           .then((meta) => { if (meta) setActiveStreamMeta(meta); })
           .catch(() => {});
-        streamUrl = apiUrl(`/api/stream/${targetVideoId}?quality=${audioQuality}&codec=${codec}`);
+        streamUrl = apiUrl(`/api/stream/${targetVideoId}?quality=${effectiveQuality}&codec=${codec}`);
       }
 
       if (streamUrl) {
@@ -1370,8 +1441,9 @@ export function PlayerProvider({ children }) {
     activeChip, setActiveChip,
     // Offline Storage, Downloads & Last 70 Cache
     offlineTracks, last70Tracks, isDownloaded, toggleDownload,
-    // Audio Quality & Bitrate
+    // Audio Quality & Bitrate & WebAudio
     audioQuality, setAudioQuality, activeStreamMeta, streamToast, setStreamToast,
+    tapeWarmth, setTapeWarmth, analyserNode,
     // Actions
     play, pause, togglePlay, seek, changeVolume, toggleMute,
     loadSong, playTrackNow, startRadio, populateWatchNextQueue, playNextTrack, addToQueue, clearQueue, removeFromQueue, setQueue, setQueueIndex, skipToNext, skipToPrev,
@@ -1386,9 +1458,11 @@ export function PlayerProvider({ children }) {
       {/* ── Primary Persistent HTML5 Audio Element ── */}
       <audio
         ref={audioElementRef}
+        crossOrigin="anonymous"
         playsInline
         preload="auto"
         onPlay={() => {
+          initWebAudio();
           setIsPlaying(true);
           setIsLoading(false);
           if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
@@ -1420,13 +1494,21 @@ export function PlayerProvider({ children }) {
           if (a.duration && !isNaN(a.duration)) {
             setDuration(a.duration);
 
-            // 1. Aggressive Prefetching (>50% track progress)
-            if (a.duration > 0 && a.currentTime / a.duration >= 0.5 && !hasPrefetchedForCurrentTrackRef.current) {
+            // 1. Aggressive Prefetching (>50% track progress) when Gapless is enabled
+            if (settings.gaplessPlayback !== false && a.duration > 0 && a.currentTime / a.duration >= 0.5 && !hasPrefetchedForCurrentTrackRef.current) {
               hasPrefetchedForCurrentTrackRef.current = true;
               const nextIndex = queueIndexRef.current + 1;
               if (queueRef.current && nextIndex < queueRef.current.length) {
                 prefetchNextTrack(queueRef.current[nextIndex], nextIndex);
               }
+            }
+
+            // 1b. Crossfade volume ramp at end of track
+            const cf = Number(settings.crossfadeDuration || 0);
+            const remaining = a.duration - a.currentTime;
+            if (cf > 0 && a.duration > cf && remaining > 0 && remaining <= cf) {
+              const targetVol = isMuted ? 0 : volume;
+              a.volume = Math.max(0.02, targetVol * (remaining / cf));
             }
 
             // 2. Offline Rolling "Last 70" Cache (Recorded after 10s playback)

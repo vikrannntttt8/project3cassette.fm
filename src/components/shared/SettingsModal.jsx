@@ -314,59 +314,51 @@ export default function SettingsModal({ isOpen, onClose }) {
       label: 'Account & Cloud Sync',
       description: 'Google login, YouTube Music 2-way sync & account status',
       icon: 'account_circle',
-      badgeBg: 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/25',
     },
     {
       id: 'interface',
       label: 'Interface & Behavior',
-      description: 'Back gestures, drawer controls, layout modes & themes',
+      description: 'Themes, ambient glow, lyrics sizing, layout & navigation',
       icon: 'tune',
-      badgeBg: 'bg-white/10 text-white border border-white/15',
     },
     {
       id: 'quality',
       label: 'Quality & Playback',
-      description: 'High-bitrate OPUS, volume normalize, crossfade & radio',
+      description: 'High-bitrate OPUS, volume normalize, crossfade & gapless',
       icon: 'graphic_eq',
-      badgeBg: 'bg-amber-500/15 text-amber-400 border border-amber-500/25',
     },
     {
       id: 'content',
-      label: 'Content & Language',
-      description: 'Regional charts, explicit filter, offline data saver',
-      icon: 'language',
-      badgeBg: 'bg-sky-500/15 text-sky-400 border border-sky-500/25',
+      label: 'Content & Data',
+      description: 'Explicit filter, session restore & mobile data saver',
+      icon: 'shield',
     },
     {
       id: 'backup',
       label: 'Backup & Import',
       description: 'YouTube & Spotify playlist sync, JSON backup & restore',
       icon: 'cloud_sync',
-      badgeBg: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25',
     },
     {
       id: 'devices',
       label: 'About & Diagnostics',
-      description: 'OPUS stream pipeline diagnostics & storage cache cleaner',
+      description: 'Stream pipeline diagnostics & local cache cleaner',
       icon: 'terminal',
-      badgeBg: 'bg-violet-500/15 text-violet-400 border border-violet-500/25',
     },
   ];
 
   const getCategoryObj = (catId) => ALL_CATEGORIES.find((c) => c.id === catId) || ALL_CATEGORIES[1];
   const activeCategoryObj = getCategoryObj(currentSubPage || activeDesktopCategory);
 
-  // ── Monochrome Card Architecture Components ───────────────────────
+  // ── OLED Editorial Card Components ───────────────────────────────
   function MonochromeCard({ title, subtitle, icon, children, headerAction, className = '' }) {
     return (
-      <div className={`rounded-2xl bg-neutral-900/50 border border-white/5 overflow-hidden shadow-lg ${className}`}>
+      <div className={`rounded-2xl bg-[#09090b] border border-white/[0.08] overflow-hidden ${className}`}>
         {(title || subtitle || icon) && (
-          <div className="px-4 py-3.5 border-b border-white/5 flex items-center justify-between gap-3 bg-white/[0.015]">
+          <div className="px-4 py-3.5 border-b border-white/[0.06] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {icon && (
-                <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/5 flex items-center justify-center text-white flex-shrink-0">
-                  <span className="material-symbols-outlined text-[17px]">{icon}</span>
-                </div>
+                <span className="material-symbols-outlined text-[19px] text-neutral-300 flex-shrink-0">{icon}</span>
               )}
               <div className="min-w-0">
                 <h4 className="text-sm font-semibold text-white truncate">{title}</h4>
@@ -505,17 +497,9 @@ export default function SettingsModal({ isOpen, onClose }) {
               <MonochromeToggle
                 icon="speed"
                 label="Gapless Audio Engine & Aggressive Prefetch"
-                subtitle="Background-fetch next track audio & lyrics at 50% for zero-latency crossfades"
+                subtitle="Background-fetch next track audio & lyrics for zero-latency transitions"
                 checked={settings.gaplessPlayback}
                 onChange={settings.setGaplessPlayback}
-              />
-
-              <MonochromeToggle
-                icon="motion_photos_off"
-                label="Remove Track Silence"
-                subtitle="Skip leading and trailing dead silence on stream transitions"
-                checked={settings.removeSilence}
-                onChange={settings.setRemoveSilence}
               />
 
               <MonochromeSelect
@@ -545,22 +529,18 @@ export default function SettingsModal({ isOpen, onClose }) {
 
               <MonochromeToggle
                 icon="volume_up"
-                label="Normalize Volume (ReplayGain)"
+                label="Normalize Volume (Dynamics Compressor)"
                 subtitle="Equalize audio levels across albums and varying loudness masters"
-                checked={normalizeAudio}
-                onChange={handleNormalizeToggle}
+                checked={settings.normalizeAudio}
+                onChange={settings.setNormalizeAudio}
               />
 
               <MonochromeToggle
                 icon="radio"
                 label="Smart Radio Autoplay"
                 subtitle="Automatically queue similar songs from YouTube Music when queue ends"
-                checked={smartRecs}
-                onChange={() => {
-                  const next = !smartRecs;
-                  setSmartRecs(next);
-                  localStorage.setItem('pulse_smart_recs', String(next));
-                }}
+                checked={settings.smartRecs}
+                onChange={settings.setSmartRecs}
               />
 
               <div className="py-3.5 px-4 space-y-2.5 hover:bg-white/[0.025] transition-colors">
@@ -571,11 +551,11 @@ export default function SettingsModal({ isOpen, onClose }) {
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-white">Crossfade Duration</p>
-                      <p className="text-xs text-neutral-400 truncate">Seamlessly blend ending and upcoming track</p>
+                      <p className="text-xs text-neutral-400 truncate">Smoothly fade out ending track before next</p>
                     </div>
                   </div>
                   <span className="text-xs font-mono font-bold text-white px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 flex-shrink-0">
-                    {crossfadeDuration}s
+                    {settings.crossfadeDuration || 0}s
                   </span>
                 </div>
                 <input
@@ -583,12 +563,8 @@ export default function SettingsModal({ isOpen, onClose }) {
                   min="0"
                   max="12"
                   step="1"
-                  value={crossfadeDuration}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setCrossfadeDuration(v);
-                    localStorage.setItem('pulse_crossfade', String(v));
-                  }}
+                  value={settings.crossfadeDuration || 0}
+                  onChange={(e) => settings.setCrossfadeDuration(Number(e.target.value))}
                   className="w-full accent-white bg-neutral-800 h-1.5 rounded-full cursor-pointer"
                 />
               </div>
@@ -698,33 +674,16 @@ export default function SettingsModal({ isOpen, onClose }) {
                 icon="blur_on"
                 label="Ambient Background Glow"
                 subtitle="Diffuse album cover art colors into background radial aura"
-                checked={ambientGlow}
-                onChange={(val) => {
-                  setAmbientGlow(val);
-                  localStorage.setItem('pulse_ambient_glow', String(val));
-                }}
-              />
-
-              <MonochromeToggle
-                icon="translate"
-                label="Romanized Phonetic Lyrics"
-                subtitle="Display Romaji, Pinyin, and Hindi romanized pronunciation in synced lyrics"
-                checked={romanizedLyrics}
-                onChange={(val) => {
-                  setRomanizedLyrics(val);
-                  localStorage.setItem('pulse_romanized', String(val));
-                }}
+                checked={settings.ambientGlow}
+                onChange={settings.setAmbientGlow}
               />
 
               <MonochromeSelect
                 icon="format_size"
                 label="Synced Lyrics Font Size"
                 subtitle="Adjust line text sizing inside full-screen lyrics sheet"
-                value={lyricFontSize}
-                onChange={(val) => {
-                  setLyricFontSize(val);
-                  localStorage.setItem('pulse_lyric_size', val);
-                }}
+                value={settings.lyricFontSize || 'normal'}
+                onChange={settings.setLyricFontSize}
                 options={[
                   { value: 'compact', label: 'Compact' },
                   { value: 'normal', label: 'Standard' },
@@ -875,38 +834,10 @@ export default function SettingsModal({ isOpen, onClose }) {
           </div>
         );
 
-      // ── 3. Content & Language ──────────────────────────────────────
+      // ── 3. Content & Data ──────────────────────────────────────────
       case 'content':
         return (
           <div className="space-y-6 animate-fade-in text-white pb-6">
-            <MonochromeCard
-              title="Regional Music Charts & Discovery"
-              subtitle="Tailor home feed recommendations and trending charts to your region"
-              icon="language"
-            >
-              <div className="p-4 space-y-2">
-                <label className="block text-xs font-semibold text-neutral-400">
-                  Select Region &amp; Music Language
-                </label>
-                <select
-                  value={selectedLanguage}
-                  onChange={(e) => {
-                    setSelectedLanguage(e.target.value);
-                    localStorage.setItem('pulse_music_lang', e.target.value);
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#101012] border border-white/10 text-white text-sm font-semibold focus:border-white focus:outline-none cursor-pointer"
-                >
-                  <option value="all">Global (All Regions)</option>
-                  <option value="en">English (US / UK / Global Pop)</option>
-                  <option value="hi">Hindi &amp; Bollywood</option>
-                  <option value="pa">Punjabi Pop</option>
-                  <option value="es">Latin &amp; Spanish</option>
-                  <option value="kr">K-Pop</option>
-                  <option value="jp">J-Pop &amp; Anime</option>
-                </select>
-              </div>
-            </MonochromeCard>
-
             <MonochromeCard
               title="Content Filters & State"
               subtitle="Explicit lyrics filtering, session restore, and bandwidth limits"
@@ -915,37 +846,25 @@ export default function SettingsModal({ isOpen, onClose }) {
               <MonochromeToggle
                 icon="explicit"
                 label="Filter Explicit Content"
-                subtitle="Hide songs labeled with explicit lyrics tags from feeds and searches"
-                checked={explicitFilter}
-                onChange={() => {
-                  const next = !explicitFilter;
-                  setExplicitFilter(next);
-                  localStorage.setItem('pulse_explicit_filter', String(next));
-                }}
+                subtitle="Hide songs labeled explicit from search results and feeds"
+                checked={settings.explicitFilter}
+                onChange={settings.setExplicitFilter}
               />
 
               <MonochromeToggle
                 icon="replay"
                 label="Remember Last Played Track"
-                subtitle="Automatically restore playback position on next launch"
-                checked={rememberLastSong}
-                onChange={() => {
-                  const next = !rememberLastSong;
-                  setRememberLastSong(next);
-                  localStorage.setItem('pulse_remember_song', String(next));
-                }}
+                subtitle="Automatically restore playback track on next launch"
+                checked={settings.rememberLastSong}
+                onChange={settings.setRememberLastSong}
               />
 
               <MonochromeToggle
                 icon="data_saver_on"
                 label="Mobile Data Saver"
                 subtitle="Force lightweight 128k audio streams on cellular connections"
-                checked={dataSaver}
-                onChange={() => {
-                  const next = !dataSaver;
-                  setDataSaver(next);
-                  localStorage.setItem('pulse_data_saver', String(next));
-                }}
+                checked={settings.dataSaver}
+                onChange={settings.setDataSaver}
               />
             </MonochromeCard>
           </div>
@@ -1475,33 +1394,33 @@ export default function SettingsModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => openSettingsSubPage('account')}
-                className="w-full px-4 py-3.5 rounded-2xl bg-neutral-900/60 border border-white/10 flex items-center justify-between gap-3 text-left group active:scale-[0.99] shadow-lg"
+                className="w-full px-4 py-4 rounded-2xl bg-[#09090b] border border-white/[0.08] flex items-center justify-between gap-3 text-left group active:scale-[0.99]"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   {user ? (
-                    user.user_metadata?.avatar_url || user.user_metadata?.picture ? (
+                    (user.avatar || user.user_metadata?.avatar_url || user.user_metadata?.picture) ? (
                       <img
-                        src={user.user_metadata.avatar_url || user.user_metadata?.picture}
-                        alt="Avatar"
-                        className="w-10 h-10 rounded-full border border-white/20 object-cover flex-shrink-0"
+                        src={user.avatar || user.user_metadata?.avatar_url || user.user_metadata?.picture}
+                        alt={user.name || 'Avatar'}
+                        className="w-11 h-11 rounded-full border border-white/15 object-cover flex-shrink-0"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-white text-black font-bold flex items-center justify-center text-sm flex-shrink-0">
-                        {(user.email || 'U')[0].toUpperCase()}
+                      <div className="w-11 h-11 rounded-full bg-white text-black font-bold flex items-center justify-center text-sm flex-shrink-0">
+                        {((user.name || user.email || 'U')[0] || 'U').toUpperCase()}
                       </div>
                     )
                   ) : (
-                    <div className="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-400 flex-shrink-0">
-                      <span className="material-symbols-outlined text-[20px]">account_circle</span>
+                    <div className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-neutral-300 flex-shrink-0">
+                      <span className="material-symbols-outlined text-[22px]">account_circle</span>
                     </div>
                   )}
 
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-white truncate leading-tight">
-                      {user ? (user.user_metadata?.full_name || user.user_metadata?.name || user.email) : 'Account & Cloud Sync'}
+                    <p className="text-[15px] font-bold text-white truncate leading-tight">
+                      {user ? (user.name || user.user_metadata?.full_name || user.email || 'YouTube Music') : 'Account & Cloud Sync'}
                     </p>
                     <p className="text-xs text-neutral-400 truncate mt-0.5">
-                      {user ? 'Google Connected · Library Synced' : 'Sign in to sync your playlists and liked songs'}
+                      {user ? `${user.handle ? `${user.handle} · ` : ''}2-Way Sync Active` : 'Sign in to sync your playlists and liked songs'}
                     </p>
                   </div>
                 </div>
@@ -1511,8 +1430,8 @@ export default function SettingsModal({ isOpen, onClose }) {
                 </span>
               </button>
 
-              {/* Preferences Categories Card Container */}
-              <div className="rounded-2xl bg-neutral-900/50 border border-white/5 overflow-hidden divide-y divide-white/5 shadow-lg">
+              {/* Preferences Categories List */}
+              <div className="rounded-2xl bg-[#09090b] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.06]">
                 {ALL_CATEGORIES.filter(c => c.id !== 'account').map((cat) => (
                   <button
                     key={cat.id}
@@ -1521,20 +1440,20 @@ export default function SettingsModal({ isOpen, onClose }) {
                     className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors group active:scale-[0.99]"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm ${cat.badgeBg}`}>
-                        <span className="material-symbols-outlined text-[18px]">{cat.icon}</span>
-                      </div>
+                      <span className="material-symbols-outlined text-[20px] text-neutral-300 group-hover:text-white flex-shrink-0">
+                        {cat.icon}
+                      </span>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-white truncate leading-tight">
+                        <h3 className="text-[14px] font-semibold text-white truncate leading-tight">
                           {cat.label}
                         </h3>
-                        <p className="text-xs text-neutral-400 mt-0.5 line-clamp-1">
+                        <p className="text-xs text-neutral-500 mt-0.5 line-clamp-1">
                           {cat.description}
                         </p>
                       </div>
                     </div>
 
-                    <span className="material-symbols-outlined text-[18px] text-neutral-500 group-hover:text-white flex-shrink-0">
+                    <span className="material-symbols-outlined text-[18px] text-neutral-600 group-hover:text-white flex-shrink-0">
                       chevron_right
                     </span>
                   </button>

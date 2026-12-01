@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { apiUrl } from '../utils/apiConfig.js';
-import { FALLBACK_HOME_FEED } from '../data/fallbackFeed.js';
+import { useSettings } from '../context/SettingsContext.jsx';
 
 export const SEARCH_TABS = ['all', 'songs', 'albums', 'artists'];
 
@@ -14,6 +14,7 @@ export const SEARCH_TABS = ['all', 'songs', 'albums', 'artists'];
  * - Safe concurrent submit guards
  */
 export function useMusicSearch() {
+  const { explicitFilter = false } = useSettings();
   const [results, setResults] = useState(null); // null = not searched yet
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -64,7 +65,10 @@ export function useMusicSearch() {
       }
 
       // Handle Array of results
-      const rawList = Array.isArray(data) ? data : (Array.isArray(data?.results) ? data.results : []);
+      const rawListAll = Array.isArray(data) ? data : (Array.isArray(data?.results) ? data.results : []);
+      const rawList = explicitFilter
+        ? rawListAll.filter((it) => !it.isExplicit && !it.is_explicit)
+        : rawListAll;
 
       if (rawList.length > 0) {
         if (tab === 'all') {

@@ -16,6 +16,8 @@ export default function CassetteTape({
   duration = 0,
   className = '',
   onClick = null,
+  onRewind10 = null,
+  onForward10 = null,
 }) {
   const progress = useMemo(() => {
     if (!duration || duration <= 0) return 0;
@@ -101,8 +103,19 @@ export default function CassetteTape({
             <span>100</span>
           </div>
 
-          {/* Left Spool (Supply Reel) */}
-          <div className="relative z-10 flex items-center justify-center">
+          {/* Left Spool (Supply Reel — Tap to Rewind 10s) */}
+          <button
+            type="button"
+            onClick={(e) => {
+              if (onRewind10) {
+                e.stopPropagation();
+                onRewind10();
+              }
+            }}
+            title="Rewind 10s"
+            aria-label="Rewind 10 seconds"
+            className="relative z-10 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+          >
             {/* Magnetic Tape Roll on Left */}
             <div
               className="absolute rounded-full bg-[#4a2e18] border border-[#2d1b0d] shadow-sm transition-all duration-300"
@@ -124,7 +137,7 @@ export default function CassetteTape({
               <div className="absolute w-7 h-1.5 bg-neutral-700 rounded-sm rotate-120" />
               <div className="relative w-4 h-4 rounded-full bg-[#0e0e10] border border-neutral-400" />
             </div>
-          </div>
+          </button>
 
           {/* Center Inspection Glass & Mechanical Counter */}
           <div className="relative z-10 flex flex-col items-center justify-center">
@@ -139,8 +152,19 @@ export default function CassetteTape({
             <div className="w-12 h-2 rounded-full bg-white/10 border border-white/20 backdrop-blur-xs" />
           </div>
 
-          {/* Right Spool (Take-Up Reel) */}
-          <div className="relative z-10 flex items-center justify-center">
+          {/* Right Spool (Take-Up Reel — Tap to Forward 10s) */}
+          <button
+            type="button"
+            onClick={(e) => {
+              if (onForward10) {
+                e.stopPropagation();
+                onForward10();
+              }
+            }}
+            title="Forward 10s"
+            aria-label="Forward 10 seconds"
+            className="relative z-10 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+          >
             {/* Magnetic Tape Roll on Right */}
             <div
               className="absolute rounded-full bg-[#4a2e18] border border-[#2d1b0d] shadow-sm transition-all duration-300"
@@ -162,7 +186,7 @@ export default function CassetteTape({
               <div className="absolute w-7 h-1.5 bg-neutral-700 rounded-sm rotate-120" />
               <div className="relative w-4 h-4 rounded-full bg-[#0e0e10] border border-neutral-400" />
             </div>
-          </div>
+          </button>
         </div>
 
         {/* Bottom Vintage Stripe & Cassette Brand */}

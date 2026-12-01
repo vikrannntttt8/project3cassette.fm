@@ -53,9 +53,20 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
     playerSheetTab,
     setPlayerSheetTabWithHistory,
     activeStreamMeta,
+    tapeWarmth,
+    setTapeWarmth,
+    analyserNode,
   } = usePlayer();
 
-  const { nowPlayingViewMode = 'Fullscreen', coverClickAction = 'Show Track Info' } = useSettings();
+  const {
+    nowPlayingViewMode = 'Fullscreen',
+    coverClickAction = 'Show Track Info',
+    ambientGlow = true,
+    lyricFontSize = 'normal',
+    playbackSpeed = 1.0,
+    setPlaybackSpeed,
+    setPreservesPitch,
+  } = useSettings();
 
   const [addMenuSong, setAddMenuSong] = useState(null);
   const [devicePillOpen, setDevicePillOpen] = useState(false);
@@ -163,14 +174,14 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
       }`}
     >
       {/* ── 1. SUBTLE AMBIENT DYNAMIC THEME (BACKGROUND GLOW ONLY) ──── */}
-      {highResCover && (
+      {ambientGlow && highResCover && (
         <div
           aria-hidden="true"
-          className="absolute -top-[10%] -left-[10%] -right-[10%] h-[60%] bg-cover bg-center pointer-events-none opacity-20 blur-[130px] transform scale-125 transition-all duration-1000"
+          className="absolute -top-[10%] -left-[10%] -right-[10%] h-[60%] bg-cover bg-center pointer-events-none opacity-25 blur-[130px] transform scale-125 transition-all duration-1000"
           style={{ backgroundImage: `url(${highResCover})` }}
         />
       )}
-      <div className="absolute inset-0 bg-[#0c0c0e]/85 pointer-events-none z-0" />
+      <div className="absolute inset-0 bg-[#000000]/85 pointer-events-none z-0" />
 
       {/* ── TOP CONTEXT BAR ─────────────────────────────────────────── */}
       <div className="flex items-center justify-between px-5 pt-3 pb-2 flex-shrink-0 pt-safe relative z-10">
@@ -267,15 +278,56 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
             </div>
 
             {displayMode === 'cassette' ? (
-              <div className="w-full flex flex-col items-center gap-3 animate-fade-in">
+              <div className="w-full flex flex-col items-center gap-2.5 animate-fade-in">
                 <CassetteTape
                   song={currentSong}
                   isPlaying={isPlaying}
                   currentTime={currentTime}
                   duration={duration}
                   onClick={togglePlay}
+                  onRewind10={() => seek(Math.max(0, (currentTime || 0) - 10))}
+                  onForward10={() => seek(Math.min(duration || currentTime + 10, (currentTime || 0) + 10))}
                 />
-                <AnalogVUMeter isPlaying={isPlaying} />
+                <div className="flex items-center justify-between w-full max-w-[340px] gap-2 px-1">
+                  <AnalogVUMeter isPlaying={isPlaying} analyserNode={analyserNode} />
+
+                  <div className="flex items-center gap-1 bg-white/[0.04] p-1 rounded-full border border-white/10">
+                    {[
+                      { spd: 0.85, label: '0.85x' },
+                      { spd: 1.0, label: '1x' },
+                      { spd: 1.15, label: '1.15x' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.spd}
+                        type="button"
+                        onClick={() => {
+                          setPlaybackSpeed?.(opt.spd);
+                          setPreservesPitch?.(opt.spd === 1.0);
+                        }}
+                        className={`px-2 py-0.5 rounded-full text-[10.5px] font-mono font-bold transition-all cursor-pointer ${
+                          Math.abs((playbackSpeed || 1) - opt.spd) < 0.01
+                            ? 'bg-white text-black'
+                            : 'text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setTapeWarmth?.((w) => !w)}
+                    className={`px-2.5 py-1 rounded-full text-[10.5px] font-mono font-bold border transition-all cursor-pointer ${
+                      tapeWarmth
+                        ? 'bg-amber-400/20 text-amber-300 border-amber-400/40'
+                        : 'bg-white/[0.04] text-neutral-400 border-white/10 hover:text-white'
+                    }`}
+                    title="Toggle Warm C-90 Analog Tape EQ"
+                  >
+                    {tapeWarmth ? 'C-90 EQ' : 'Hi-Fi'}
+                  </button>
+                </div>
               </div>
             ) : displayMode === 'video' ? (
               <div className="relative aspect-video w-full max-w-[340px] mx-auto rounded-2xl overflow-hidden bg-black border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.9)] animate-fade-in">

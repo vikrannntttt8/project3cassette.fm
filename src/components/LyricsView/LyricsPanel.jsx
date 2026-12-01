@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from 'react';
 import { usePlayer } from '../../context/PlayerContext.jsx';
+import { useSettings } from '../../context/SettingsContext.jsx';
 import { useLrcSync } from '../../hooks/useLrcSync.js';
 
 export default function LyricsPanel() {
@@ -12,6 +13,7 @@ export default function LyricsPanel() {
     currentSong,
     fetchLyricsForSong,
   } = usePlayer();
+  const { lyricFontSize = 'normal' } = useSettings();
 
   const containerRef = useRef(null);
   const { lines, activeIndex } = useLrcSync(lrcString, currentTime);
@@ -84,6 +86,17 @@ export default function LyricsPanel() {
           const isFarPast = activeIndex >= 0 && i < activeIndex - 2;
           const isFarAhead = activeIndex >= 0 && i > activeIndex + 3;
 
+          const activeSize = lyricFontSize === 'compact'
+            ? 'text-xl sm:text-2xl lg:text-[26px]'
+            : lyricFontSize === 'large'
+            ? 'text-3xl sm:text-4xl lg:text-[42px]'
+            : 'text-2xl sm:text-3xl lg:text-[34px]';
+          const inactiveSize = lyricFontSize === 'compact'
+            ? 'text-base sm:text-lg lg:text-[18px]'
+            : lyricFontSize === 'large'
+            ? 'text-xl sm:text-2xl lg:text-[28px]'
+            : 'text-lg sm:text-xl lg:text-[24px]';
+
           return (
             <p
               key={i}
@@ -95,14 +108,14 @@ export default function LyricsPanel() {
               }}
               className={`font-bold tracking-tight cursor-pointer leading-snug transition-all duration-300 select-text ${
                 isActive
-                  ? 'lyric-active-glow text-accent text-2xl sm:text-3xl lg:text-[34px] scale-[1.03] origin-left drop-shadow-md'
+                  ? `lyric-active-glow text-accent ${activeSize} scale-[1.03] origin-left drop-shadow-md`
                   : isFarPast
-                  ? 'text-white/15 text-lg sm:text-xl lg:text-[22px] hover:text-white/50'
+                  ? `text-white/15 ${inactiveSize} hover:text-white/50`
                   : isPast
-                  ? 'text-white/30 text-lg sm:text-xl lg:text-[24px] hover:text-white/60'
+                  ? `text-white/30 ${inactiveSize} hover:text-white/60`
                   : isFarAhead
-                  ? 'text-white/20 text-lg sm:text-xl lg:text-[22px] hover:text-white/50'
-                  : 'text-white/40 text-lg sm:text-xl lg:text-[24px] hover:text-white/70'
+                  ? `text-white/20 ${inactiveSize} hover:text-white/50`
+                  : `text-white/40 ${inactiveSize} hover:text-white/70`
               }`}
               style={{
                 filter: isActive ? 'blur(0)' : isFarPast || isFarAhead ? 'blur(0.3px)' : 'blur(0)',

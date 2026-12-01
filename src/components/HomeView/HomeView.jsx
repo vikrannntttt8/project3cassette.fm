@@ -315,20 +315,20 @@ export default function HomeView() {
         )}
       </header>
 
-      {/* ── Mobile Filter Chips (Flush Non-Sticky Flow) ── */}
+      {/* ── Mobile Filter Chips (Tactile Hardware Selector) ── */}
       {!showSearch && (
-        <div className="md:hidden bg-[#0e0e0e] border-b border-white/5 px-4 py-2.5 flex gap-2 overflow-x-auto no-scrollbar flex-shrink-0">
+        <div className="md:hidden bg-[#080809] border-b border-[#222226] px-4 py-2.5 flex gap-2 overflow-x-auto no-scrollbar flex-shrink-0">
           {HOME_CHIPS.map((chip) => (
             <button
               key={chip.id}
               onClick={() => setActiveChip(chip.id)}
-              className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 flex-shrink-0 min-h-[38px] cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg font-mono text-[11px] uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 flex-shrink-0 min-h-[36px] cursor-pointer border ${
                 activeChip === chip.id
-                  ? 'bg-accent text-black font-bold shadow-md shadow-accent/20'
-                  : 'bg-[#18181a] text-neutral-400 border border-white/5 hover:text-white'
+                  ? 'bg-[#FF5500] text-black font-bold border-[#FF5500] shadow-[0_0_12px_rgba(255,85,0,0.3)]'
+                  : 'bg-[#121215] text-neutral-400 border-[#26262a] hover:text-white hover:border-[#3a3a40]'
               }`}
             >
-              <span className="material-symbols-outlined text-[15px]">{chip.icon}</span>
+              <span className="material-symbols-outlined text-[14px]">{chip.icon}</span>
               <span>{chip.label}</span>
             </button>
           ))}
@@ -738,14 +738,14 @@ function HomeDefault({ activeChip, onPlaySong, onAlbumClick, onArtistClick, onAd
   const trendingAlbums = feedData?.trendingAlbums?.length ? feedData.trendingAlbums : FALLBACK_HOME_FEED.trendingAlbums;
   const dynamicSections = feedData?.dynamicSections || FALLBACK_HOME_FEED.dynamicSections;
 
-  // Merge local playback history with live YouTube Music Listen Again / Liked tracks
+  // Merge live YouTube Music Listen Again first, followed by local playback history
   const listenAgainTracks = (() => {
     const map = new Map();
-    (history || []).forEach((s) => {
+    (feedData?.listenAgain || []).forEach((s) => {
       const k = s?.id || s?.videoId;
       if (k && !map.has(k)) map.set(k, s);
     });
-    (feedData?.listenAgain || []).forEach((s) => {
+    (history || []).forEach((s) => {
       const k = s?.id || s?.videoId;
       if (k && !map.has(k)) map.set(k, s);
     });

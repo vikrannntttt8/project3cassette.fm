@@ -4,9 +4,10 @@
  * and applies CSS custom properties dynamically to :root.
  */
 
-export const DEFAULT_ACCENT_HEX = '#ffffff'; // Clean Modern Monochrome White
+export const DEFAULT_ACCENT_HEX = '#FF5500'; // Tactile Studio Phosphor Orange
 
 export const PRESET_PALETTES = [
+  { id: 'phosphor', name: 'Phosphor Orange',  hex: '#FF5500', ring: 'ring-orange-500' },
   { id: 'white',   name: 'Monochrome White', hex: '#ffffff', ring: 'ring-white' },
   { id: 'silver',  name: 'Silver Slate',     hex: '#cbd5e1', ring: 'ring-slate-300' },
   { id: 'gold',    name: 'Cassette Gold',   hex: '#f59e0b', ring: 'ring-amber-500' },

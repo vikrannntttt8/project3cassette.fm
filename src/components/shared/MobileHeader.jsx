@@ -21,7 +21,7 @@ export default function MobileHeader({ onSearchClick }) {
 
   return (
     <header
-      className="md:hidden fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 bg-[#0e0e0e]/95 backdrop-blur-2xl border-b border-white/10 select-none"
+      className="md:hidden fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 bg-[#080809]/95 backdrop-blur-2xl border-b border-[#222226] select-none"
       style={{
         paddingTop: 'var(--safe-top, 0px)',
         height: 'calc(var(--mobile-header-h, 48px) + var(--safe-top, 0px))',
@@ -31,13 +31,13 @@ export default function MobileHeader({ onSearchClick }) {
       {/* Brand logo — left aligned */}
       <button
         onClick={() => setView('home')}
-        className="flex items-center gap-1.5 cursor-pointer group py-0.5"
+        className="flex items-center gap-2 cursor-pointer group py-0.5"
         aria-label="Go to Home"
       >
-        <span className="font-cassette text-[22px] text-white tracking-tight leading-none group-hover:text-accent transition-colors">
+        <span className="font-cassette text-[21px] text-white tracking-tight leading-none group-hover:text-accent transition-colors">
           cassette.fm
         </span>
-        <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+        <span className="w-2 h-2 rounded-full bg-[#FF5500] shadow-[0_0_8px_rgba(255,85,0,0.7)]" />
       </button>
 
       {/* Right actions: Search + Account + Settings */}
@@ -45,16 +45,16 @@ export default function MobileHeader({ onSearchClick }) {
         {/* Search toggle */}
         <button
           onClick={onSearchClick}
-          className="w-9 h-9 flex items-center justify-center rounded-full text-neutral-400 hover:text-white bg-[#18181a] border border-white/5 active:scale-95 transition-all cursor-pointer"
+          className="w-9 h-9 flex items-center justify-center rounded-lg text-neutral-400 hover:text-white bg-[#121215] border border-[#26262a] active:scale-95 transition-all cursor-pointer"
           aria-label="Search"
         >
-          <span className="material-symbols-outlined text-[20px]">search</span>
+          <span className="material-symbols-outlined text-[19px]">search</span>
         </button>
 
         {/* Account / Profile / Sign In */}
         <button
           onClick={() => openAuthModal(user ? 'profile' : 'signin')}
-          className="w-9 h-9 flex items-center justify-center rounded-full text-neutral-400 hover:text-white bg-[#18181a] border border-white/5 active:scale-95 transition-all cursor-pointer overflow-hidden"
+          className="w-9 h-9 flex items-center justify-center rounded-lg text-neutral-400 hover:text-white bg-[#121215] border border-[#26262a] active:scale-95 transition-all cursor-pointer overflow-hidden"
           aria-label={user ? 'Account profile' : 'Sign in'}
           title={user ? `${user.name || user.user_metadata?.full_name || user.email || 'YouTube Music'} (Connected)` : 'Sign in to cassette.fm'}
         >
@@ -78,10 +78,10 @@ export default function MobileHeader({ onSearchClick }) {
         {/* Settings */}
         <button
           onClick={() => setIsSettingsOpen(true)}
-          className="w-9 h-9 flex items-center justify-center rounded-full text-neutral-400 hover:text-white bg-[#18181a] border border-white/5 active:scale-95 transition-all cursor-pointer"
+          className="w-9 h-9 flex items-center justify-center rounded-lg text-neutral-400 hover:text-white bg-[#121215] border border-[#26262a] active:scale-95 transition-all cursor-pointer"
           aria-label="Settings"
         >
-          <span className="material-symbols-outlined text-[20px]">settings</span>
+          <span className="material-symbols-outlined text-[19px]">tune</span>
         </button>
       </div>
     </header>

@@ -92,7 +92,7 @@ export default function MobileBottomNav({ onOpenSearch }) {
 
   return (
     <nav
-      className="mobile-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0c0c0e]/96 backdrop-blur-2xl border-t border-white/10 select-none shadow-[0_-8px_24px_rgba(0,0,0,0.7)]"
+      className="mobile-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#080809]/98 backdrop-blur-2xl border-t border-[#222226] select-none shadow-[0_-8px_24px_rgba(0,0,0,0.85)]"
       style={{ paddingBottom: 'var(--safe-bottom, 12px)' }}
       aria-label="Mobile navigation"
     >
@@ -107,26 +107,26 @@ export default function MobileBottomNav({ onOpenSearch }) {
           <button
             key={tab.id}
             onClick={tab.action}
-            className={`flex flex-col items-center justify-center gap-0.5 relative transition-all duration-200 cursor-pointer active:scale-95 ${
-              tab.isActive ? 'text-accent font-bold' : 'text-neutral-400 hover:text-white'
+            className={`flex flex-col items-center justify-center gap-0.5 relative transition-all duration-150 cursor-pointer active:scale-95 ${
+              tab.isActive ? 'text-white font-bold' : 'text-neutral-500 hover:text-white'
             }`}
             aria-label={tab.label}
             aria-current={tab.isActive ? 'page' : undefined}
             style={{ minHeight: '48px' }}
           >
-            {/* Active top indicator pill */}
+            {/* Active top LED indicator */}
             {tab.isActive && (
-              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2.5px] rounded-full bg-accent shadow-sm" />
+              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-5 h-[2px] bg-[#FF5500] shadow-[0_0_8px_rgba(255,85,0,0.8)]" />
             )}
 
             <span
-              className="material-symbols-outlined text-[22px] leading-none transition-transform"
+              className={`material-symbols-outlined text-[21px] leading-none transition-transform ${tab.isActive ? 'text-[#FF5500]' : ''}`}
               style={{ fontVariationSettings: tab.isActive ? "'FILL' 1" : "'FILL' 0" }}
             >
               {tab.icon}
             </span>
 
-            <span className={`text-[10px] tracking-tight leading-none mt-0.5 ${tab.isActive ? 'text-accent font-semibold' : 'text-neutral-400 font-medium'}`}>
+            <span className={`font-mono text-[9.5px] uppercase tracking-wider leading-none mt-1 ${tab.isActive ? 'text-white font-bold' : 'text-neutral-500 font-medium'}`}>
               {tab.label}
             </span>
           </button>

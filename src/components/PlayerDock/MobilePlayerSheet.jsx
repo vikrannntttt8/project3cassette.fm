@@ -9,8 +9,6 @@ import AddToPlaylistMenu from '../shared/AddToPlaylistMenu.jsx';
 import TrackContextMenu from '../shared/TrackContextMenu.jsx';
 import MarqueeText from '../shared/MarqueeText.jsx';
 import { cleanTrackTitle } from '../../utils/titleCleaner.js';
-import CassetteTape from '../shared/CassetteTape.jsx';
-import AnalogVUMeter from '../shared/AnalogVUMeter.jsx';
 
 /**
  * MobilePlayerSheet — ArchiveTune Now Playing Interface Layout & Visual Hierarchy
@@ -53,9 +51,6 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
     playerSheetTab,
     setPlayerSheetTabWithHistory,
     activeStreamMeta,
-    tapeWarmth,
-    setTapeWarmth,
-    analyserNode,
   } = usePlayer();
 
   const {
@@ -63,14 +58,10 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
     coverClickAction = 'Show Track Info',
     ambientGlow = true,
     lyricFontSize = 'normal',
-    playbackSpeed = 1.0,
-    setPlaybackSpeed,
-    setPreservesPitch,
   } = useSettings();
 
   const [addMenuSong, setAddMenuSong] = useState(null);
   const [devicePillOpen, setDevicePillOpen] = useState(false);
-  const [displayMode, setDisplayMode] = useState('art'); // 'art' | 'cassette' | 'video'
   const lyricsContainerRef = useRef(null);
   const touchStartYRef = useRef(0);
   const touchStartXRef = useRef(0);
@@ -233,131 +224,24 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
       {activeSheet === 'player' && (
         <div className="flex-1 flex flex-col justify-between px-6 pt-2 pb-[calc(1.25rem+var(--safe-bottom,12px))] min-h-0 overflow-y-auto no-scrollbar relative z-10 max-w-md mx-auto w-full">
           
-          {/* ── High-Res Cover Artwork / Vintage Cassette / Music Video Card ── */}
-          <div className="my-auto pt-1 pb-2 flex flex-col items-center justify-center w-full">
-            {/* View Mode Toggle Pill (Album Art vs Cassette vs Video) */}
-            <div className="flex items-center justify-center gap-1 mb-2.5 bg-white/5 p-1 rounded-full border border-white/10">
-              <button
-                type="button"
-                onClick={() => setDisplayMode('art')}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer ${
-                  displayMode === 'art'
-                    ? 'bg-white text-black shadow-sm font-bold'
-                    : 'text-neutral-400 hover:text-white'
-                }`}
-              >
-                Album Art
-              </button>
-              <button
-                type="button"
-                onClick={() => setDisplayMode('cassette')}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
-                  displayMode === 'cassette'
-                    ? 'bg-accent text-black shadow-sm font-bold'
-                    : 'text-neutral-400 hover:text-white'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[13px]">album</span>
-                Cassette
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (isPlaying) togglePlay();
-                  setDisplayMode('video');
-                }}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
-                  displayMode === 'video'
-                    ? 'bg-red-500 text-white shadow-sm font-bold'
-                    : 'text-neutral-400 hover:text-white'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[13px]">smart_display</span>
-                Video
-              </button>
-            </div>
-
-            {displayMode === 'cassette' ? (
-              <div className="w-full flex flex-col items-center gap-2.5 animate-fade-in">
-                <CassetteTape
-                  song={currentSong}
-                  isPlaying={isPlaying}
-                  currentTime={currentTime}
-                  duration={duration}
-                  onClick={togglePlay}
-                  onRewind10={() => seek(Math.max(0, (currentTime || 0) - 10))}
-                  onForward10={() => seek(Math.min(duration || currentTime + 10, (currentTime || 0) + 10))}
-                />
-                <div className="flex items-center justify-between w-full max-w-[340px] gap-2 px-1">
-                  <AnalogVUMeter isPlaying={isPlaying} analyserNode={analyserNode} />
-
-                  <div className="flex items-center gap-1 bg-white/[0.04] p-1 rounded-full border border-white/10">
-                    {[
-                      { spd: 0.85, label: '0.85x' },
-                      { spd: 1.0, label: '1x' },
-                      { spd: 1.15, label: '1.15x' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.spd}
-                        type="button"
-                        onClick={() => {
-                          setPlaybackSpeed?.(opt.spd);
-                          setPreservesPitch?.(opt.spd === 1.0);
-                        }}
-                        className={`px-2 py-0.5 rounded-full text-[10.5px] font-mono font-bold transition-all cursor-pointer ${
-                          Math.abs((playbackSpeed || 1) - opt.spd) < 0.01
-                            ? 'bg-white text-black'
-                            : 'text-neutral-400 hover:text-white'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setTapeWarmth?.((w) => !w)}
-                    className={`px-2.5 py-1 rounded-full text-[10.5px] font-mono font-bold border transition-all cursor-pointer ${
-                      tapeWarmth
-                        ? 'bg-amber-400/20 text-amber-300 border-amber-400/40'
-                        : 'bg-white/[0.04] text-neutral-400 border-white/10 hover:text-white'
-                    }`}
-                    title="Toggle Warm C-90 Analog Tape EQ"
-                  >
-                    {tapeWarmth ? 'C-90 EQ' : 'Hi-Fi'}
-                  </button>
+          {/* ── High-Res Cover Artwork Card ── */}
+          <div className="my-auto pt-2 pb-3 flex flex-col items-center justify-center w-full">
+            <div
+              onClick={handleCoverClick}
+              className="relative aspect-square w-full max-w-[310px] sm:max-w-[340px] mx-auto rounded-2xl overflow-hidden bg-[#0a0a0b] border border-[#242428] shadow-[0_24px_60px_rgba(0,0,0,0.9)] cursor-pointer group transition-transform duration-300 active:scale-[0.98]"
+              title={`Click to ${coverClickAction.toLowerCase()}`}
+            >
+              <ImageWithFallback
+                src={highResCover}
+                alt={currentSong.title}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+              />
+              {isLoading && (
+                <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center">
+                  <div className="w-12 h-12 border-3 border-[#FF5500] border-t-transparent rounded-full animate-spin" />
                 </div>
-              </div>
-            ) : displayMode === 'video' ? (
-              <div className="relative aspect-video w-full max-w-[340px] mx-auto rounded-2xl overflow-hidden bg-black border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.9)] animate-fade-in">
-                <iframe
-                  key={currentSong.musicVideoId || currentSong.videoId || currentSong.id}
-                  src={`https://www.youtube.com/embed/${currentSong.musicVideoId || currentSong.videoId || currentSong.id}?autoplay=1&start=${Math.floor(currentTime || 0)}&playsinline=1&rel=0&modestbranding=1`}
-                  title={currentSong.title || 'Music Video'}
-                  className="w-full h-full border-0"
-                  allow="autoplay; encrypted-media; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
-              <div
-                onClick={handleCoverClick}
-                className="relative aspect-square w-full max-w-[310px] sm:max-w-[340px] mx-auto rounded-3xl overflow-hidden bg-neutral-900 border border-white/10 shadow-[0_24px_60px_rgba(0,0,0,0.9)] ring-1 ring-white/10 cursor-pointer group transition-transform duration-300 active:scale-[0.98] animate-fade-in"
-                title={`Click to ${coverClickAction.toLowerCase()}`}
-              >
-                <ImageWithFallback
-                  src={highResCover}
-                  alt={currentSong.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                />
-                {isLoading && (
-                  <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center">
-                    <div className="w-12 h-12 border-3 border-white border-t-transparent rounded-full animate-spin" />
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* ── 2. TYPOGRAPHY & TRACK METADATA ROW ── */}

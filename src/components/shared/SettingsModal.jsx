@@ -350,25 +350,25 @@ export default function SettingsModal({ isOpen, onClose }) {
   const getCategoryObj = (catId) => ALL_CATEGORIES.find((c) => c.id === catId) || ALL_CATEGORIES[1];
   const activeCategoryObj = getCategoryObj(currentSubPage || activeDesktopCategory);
 
-  // ── OLED Editorial Card Components ───────────────────────────────
+  // ── Tactile Hardware Card & Control Components ───────────────────
   function MonochromeCard({ title, subtitle, icon, children, headerAction, className = '' }) {
     return (
-      <div className={`rounded-2xl bg-[#09090b] border border-white/[0.08] overflow-hidden ${className}`}>
+      <div className={`rounded-xl bg-[#0b0b0d] border border-[#242428] overflow-hidden ${className}`}>
         {(title || subtitle || icon) && (
-          <div className="px-4 py-3.5 border-b border-white/[0.06] flex items-center justify-between gap-3">
+          <div className="px-4 py-3 border-b border-[#1d1d21] bg-[#101013] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {icon && (
-                <span className="material-symbols-outlined text-[19px] text-neutral-300 flex-shrink-0">{icon}</span>
+                <span className="material-symbols-outlined text-[18px] text-[#FF5500] flex-shrink-0">{icon}</span>
               )}
               <div className="min-w-0">
-                <h4 className="text-sm font-semibold text-white truncate">{title}</h4>
-                {subtitle && <p className="text-xs text-neutral-400 truncate mt-0.5">{subtitle}</p>}
+                <h4 className="font-mono text-[12px] font-bold uppercase tracking-wider text-white truncate">{title}</h4>
+                {subtitle && <p className="text-[11px] text-neutral-500 truncate mt-0.5">{subtitle}</p>}
               </div>
             </div>
             {headerAction && <div className="flex-shrink-0">{headerAction}</div>}
           </div>
         )}
-        <div className="divide-y divide-white/5">
+        <div className="divide-y divide-[#1a1a1e]">
           {children}
         </div>
       </div>
@@ -377,29 +377,29 @@ export default function SettingsModal({ isOpen, onClose }) {
 
   function MonochromeToggle({ label, subtitle, icon, checked, onChange, disabled = false }) {
     return (
-      <div className="py-3.5 px-4 flex items-center justify-between gap-3.5 hover:bg-white/[0.025] transition-colors">
+      <div className="py-3.5 px-4 flex items-center justify-between gap-3.5 hover:bg-white/[0.02] transition-colors">
         <div className="flex items-center gap-3 min-w-0 flex-1">
           {icon && (
-            <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/5 flex items-center justify-center text-white flex-shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#141418] border border-[#26262a] flex items-center justify-center text-neutral-300 flex-shrink-0">
               <span className="material-symbols-outlined text-[17px]">{icon}</span>
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-white leading-tight">{label}</p>
-            {subtitle && <p className="text-xs text-neutral-400 mt-0.5 leading-snug">{subtitle}</p>}
+            <p className="text-[13.5px] font-medium text-white leading-tight">{label}</p>
+            {subtitle && <p className="text-[11.5px] text-neutral-500 mt-0.5 leading-snug">{subtitle}</p>}
           </div>
         </div>
         <button
           type="button"
           disabled={disabled}
           onClick={() => onChange(!checked)}
-          className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
-            checked ? 'bg-white' : 'bg-neutral-800 border border-white/10'
+          className={`w-11 h-6 rounded-md transition-colors relative cursor-pointer flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed border ${
+            checked ? 'bg-[#FF5500] border-[#FF5500]' : 'bg-[#141418] border-[#2c2c32]'
           }`}
           aria-pressed={checked}
         >
           <span
-            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform duration-200 shadow-sm ${
+            className={`absolute top-0.5 left-0.5 w-4.5 h-4.5 rounded-sm transition-transform duration-150 shadow-sm ${
               checked ? 'translate-x-5 bg-black' : 'translate-x-0 bg-neutral-400'
             }`}
           />
@@ -1431,23 +1431,26 @@ export default function SettingsModal({ isOpen, onClose }) {
               </button>
 
               {/* Preferences Categories List */}
-              <div className="rounded-2xl bg-[#09090b] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.06]">
-                {ALL_CATEGORIES.filter(c => c.id !== 'account').map((cat) => (
+              <div className="rounded-xl bg-[#0b0b0d] border border-[#242428] overflow-hidden divide-y divide-[#1a1a1e]">
+                {ALL_CATEGORIES.filter(c => c.id !== 'account').map((cat, idx) => (
                   <button
                     key={cat.id}
                     type="button"
                     onClick={() => openSettingsSubPage(cat.id)}
-                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors group active:scale-[0.99]"
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.025] transition-colors group active:scale-[0.99]"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <span className="material-symbols-outlined text-[20px] text-neutral-300 group-hover:text-white flex-shrink-0">
-                        {cat.icon}
-                      </span>
+                      <div className="w-8 h-8 rounded-lg bg-[#141418] border border-[#26262a] flex items-center justify-center text-neutral-300 group-hover:text-[#FF5500] group-hover:border-[#FF5500]/40 transition-colors flex-shrink-0">
+                        <span className="material-symbols-outlined text-[18px]">{cat.icon}</span>
+                      </div>
                       <div className="min-w-0">
-                        <h3 className="text-[14px] font-semibold text-white truncate leading-tight">
-                          {cat.label}
-                        </h3>
-                        <p className="text-xs text-neutral-500 mt-0.5 line-clamp-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] text-[#FF5500] font-bold">0{idx + 1}</span>
+                          <h3 className="text-[13.5px] font-semibold text-white truncate leading-tight">
+                            {cat.label}
+                          </h3>
+                        </div>
+                        <p className="text-[11.5px] text-neutral-500 mt-0.5 line-clamp-1">
                           {cat.description}
                         </p>
                       </div>

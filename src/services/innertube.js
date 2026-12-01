@@ -1667,11 +1667,11 @@ export async function getHomeFeedData() {
       isLoggedIn ? yt.music.getPlaylist('LM').catch(() => null) : Promise.resolve(null),
     ]);
 
-    // Parse sections from YouTube Music live home feed + up to 3 continuations
+    // Parse sections from YouTube Music live home feed + up to 5 continuations
     let currentFeed = feedRes.status === 'fulfilled' ? feedRes.value : null;
     const allFeedSections = Array.isArray(currentFeed?.sections) ? [...currentFeed.sections] : [];
 
-    for (let i = 0; i < 3 && currentFeed?.has_continuation; i++) {
+    for (let i = 0; i < 5 && currentFeed?.has_continuation; i++) {
       try {
         currentFeed = await currentFeed.getContinuation();
         if (currentFeed?.sections && Array.isArray(currentFeed.sections)) {
@@ -1686,6 +1686,7 @@ export async function getHomeFeedData() {
     // Dynamic YouTube Music sections
     const dynamicSections = [];
     let extractedQuickPicks = [];
+    let extractedTrendingSongs = [];
     let extractedListenAgain = [];
     let extractedAlbums = [];
 
@@ -1695,16 +1696,22 @@ export async function getHomeFeedData() {
 
       const lowerTitle = title.toLowerCase();
 
-      if (lowerTitle.includes('quick picks') || lowerTitle.includes('start radio')) {
+      if ((lowerTitle.includes('quick picks') || lowerTitle.includes('start radio')) && !extractedQuickPicks.length) {
         extractedQuickPicks = sec.contents
           .map(parseSongItem)
-          .filter((s) => s.id && s.id.length >= 10);
+          .filter((s) => s.id && s.id.length >= 10 && s.title !== 'Unknown Title');
       }
 
-      if (lowerTitle.includes('listen again') && !extractedListenAgain.length) {
+      if ((lowerTitle.includes('trending songs for you') || lowerTitle.includes('your daily discover')) && !extractedTrendingSongs.length) {
+        extractedTrendingSongs = sec.contents
+          .map(parseSongItem)
+          .filter((s) => s.id && s.id.length >= 10 && s.title !== 'Unknown Title');
+      }
+
+      if ((lowerTitle.includes('listen again') || lowerTitle.includes('keep listening')) && !extractedListenAgain.length) {
         extractedListenAgain = sec.contents
           .map(parseSongItem)
-          .filter((s) => s.id && s.id.length >= 10);
+          .filter((s) => s.id && s.id.length >= 10 && s.title !== 'Unknown Title');
       }
 
       if (lowerTitle.includes('albums') && !extractedAlbums.length) {
@@ -1758,15 +1765,24 @@ export async function getHomeFeedData() {
       ? lmRes.value.items.map(parseSongItem).filter((s) => s.id && s.id.length >= 10)
       : [];
 
-    // Listen Again: Prefer YouTube Music's "Listen again" shelf, fallback to recent Liked tracks if signed in
+    // Listen Again: Prefer YouTube Music's "Listen again" / "Keep listening" shelf, fallback to recent Liked tracks if signed in
     const listenAgain = extractedListenAgain.length > 0
       ? extractedListenAgain.slice(0, 12)
       : lmTracks.slice(0, 8);
 
-    // Quick Picks: Prefer personalized Quick Picks; if absent in feed rotation, derive from user's personalized LM / artist mix before generic search
-    let quickPicks = extractedQuickPicks;
+    // Quick Picks: Prefer personalized Quick Picks or "Trending songs for you", else generate real radio recommendations from a liked seed (never raw LM list in sequence)
+    let quickPicks = extractedQuickPicks.length > 0
+      ? extractedQuickPicks
+      : extractedTrendingSongs;
+
     if (!quickPicks.length && lmTracks.length > 0) {
-      quickPicks = lmTracks.slice(0, 20);
+      const seedTrack = lmTracks[Math.floor(Math.random() * Math.min(lmTracks.length, 12))];
+      if (seedTrack?.id) {
+        const radioTracks = await getWatchNext(seedTrack.id).catch(() => []);
+        if (radioTracks.length > 0) {
+          quickPicks = radioTracks.slice(0, 20);
+        }
+      }
     }
     if (!quickPicks.length) {
       const searchFallback = await yt.music.search('top hits songs', { type: 'song' }).catch(() => null);

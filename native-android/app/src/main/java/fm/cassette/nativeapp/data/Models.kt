@@ -60,3 +60,10 @@ data class UserProfile(
     val avatarUrl: String? = null,
     val isLoggedIn: Boolean = false
 )
+
+enum class RepeatMode { OFF, ALL, ONE }
+
+data class StreamResolution(
+    val url: String,
+    val source: String // e.g. "YouTube", "JioSaavn 320k"
+)

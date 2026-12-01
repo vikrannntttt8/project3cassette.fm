@@ -1,5 +1,6 @@
 package fm.cassette.nativeapp.data
 
+import android.util.Base64
 import fm.cassette.nativeapp.auth.AuthManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,7 +10,10 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import javax.crypto.Cipher
+import javax.crypto.spec.SecretKeySpec
 
 class YouTubeInnerTube(private val auth: AuthManager) {
 
@@ -434,9 +438,64 @@ class YouTubeInnerTube(private val auth: AuthManager) {
         return list
     }
 
-    suspend fun resolveAudioStreamUrl(videoId: String): String? = withContext(Dispatchers.IO) {
+    private data class PlayerClientSpec(
+        val label: String,
+        val clientName: String,
+        val clientVersion: String,
+        val clientHeaderId: String,
+        val userAgent: String,
+        val extraFields: Map<String, Any> = emptyMap(),
+        val useCookies: Boolean = true
+    )
+
+    private val playerClients = listOf(
+        PlayerClientSpec(
+            label = "YouTube VR",
+            clientName = "ANDROID_VR",
+            clientVersion = "1.57.29",
+            clientHeaderId = "28",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.57.29 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            extraFields = mapOf("deviceMake" to "Oculus", "deviceModel" to "Quest 3", "androidSdkVersion" to 32),
+            useCookies = false
+        ),
+        PlayerClientSpec(
+            label = "YouTube iOS",
+            clientName = "IOS",
+            clientVersion = "19.29.1",
+            clientHeaderId = "5",
+            userAgent = "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)",
+            extraFields = mapOf("deviceMake" to "Apple", "deviceModel" to "iPhone16,2", "osName" to "iPhone", "osVersion" to "17.5.1.21F90"),
+            useCookies = false
+        ),
+        PlayerClientSpec(
+            label = "YouTube Music",
+            clientName = "ANDROID_MUSIC",
+            clientVersion = "7.16.53",
+            clientHeaderId = "21",
+            userAgent = "com.google.android.apps.youtube.music/7.16.53 (Linux; U; Android 14) gzip",
+            extraFields = mapOf("androidSdkVersion" to 34),
+            useCookies = true
+        ),
+        PlayerClientSpec(
+            label = "YouTube Web",
+            clientName = "WEB_REMIX",
+            clientVersion = "1.20241120.01.00",
+            clientHeaderId = "67",
+            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            useCookies = true
+        )
+    )
+
+    private fun tryYouTubePlayerClient(spec: PlayerClientSpec, videoId: String): StreamResolution? {
+        val clientObj = JSONObject().apply {
+            put("clientName", spec.clientName)
+            put("clientVersion", spec.clientVersion)
+            put("hl", "en")
+            put("gl", "IN")
+            spec.extraFields.forEach { (k, v) -> put(k, v) }
+        }
         val body = JSONObject().apply {
-            put("context", androidMusicContext())
+            put("context", JSONObject().put("client", clientObj))
             put("videoId", videoId)
             put("contentCheckOk", true)
             put("racyCheckOk", true)
@@ -444,39 +503,137 @@ class YouTubeInnerTube(private val auth: AuthManager) {
         val reqBuilder = Request.Builder()
             .url("https://music.youtube.com/youtubei/v1/player?prettyPrint=false")
             .post(body.toString().toRequestBody(jsonMedia))
-            .header("User-Agent", "com.google.android.apps.youtube.music/7.16.53 (Linux; U; Android 14) gzip")
-            .header("X-YouTube-Client-Name", "21")
-            .header("X-YouTube-Client-Version", "7.16.53")
-
-        auth.cookie?.let { reqBuilder.header("Cookie", it) }
-
-        try {
+            .header("User-Agent", spec.userAgent)
+            .header("X-YouTube-Client-Name", spec.clientHeaderId)
+            .header("X-YouTube-Client-Version", spec.clientVersion)
+        if (spec.useCookies) {
+            auth.cookie?.let { reqBuilder.header("Cookie", it) }
+        }
+        return try {
             client.newCall(reqBuilder.build()).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext null
-                val raw = resp.body?.string() ?: return@withContext null
+                if (!resp.isSuccessful) return null
+                val raw = resp.body?.string() ?: return null
                 val json = JSONObject(raw)
-                val adaptive = json.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats") ?: return@withContext null
+                val status = json.optJSONObject("playabilityStatus")?.optString("status")
+                if (status != null && status != "OK") return null
+                val streamingData = json.optJSONObject("streamingData") ?: return null
+                val candidates = listOfNotNull(
+                    streamingData.optJSONArray("adaptiveFormats"),
+                    streamingData.optJSONArray("formats")
+                )
                 var bestUrl: String? = null
-                var bestBitrate = -1
-                for (i in 0 until adaptive.length()) {
-                    val fmt = adaptive.optJSONObject(i) ?: continue
-                    val mime = fmt.optString("mimeType")
-                    val url = fmt.optString("url")
-                    if (mime.startsWith("audio/") && url.isNotBlank()) {
-                        val bitrate = fmt.optInt("bitrate", 0)
-                        val isMp4 = mime.contains("mp4")
-                        val score = bitrate + (if (isMp4) 50000 else 0)
-                        if (score > bestBitrate) {
-                            bestBitrate = score
-                            bestUrl = url
+                var bestScore = -1
+                for (arr in candidates) {
+                    for (i in 0 until arr.length()) {
+                        val fmt = arr.optJSONObject(i) ?: continue
+                        val mime = fmt.optString("mimeType")
+                        val url = fmt.optString("url")
+                        if ((mime.startsWith("audio/") || mime.contains("mp4")) && url.isNotBlank()) {
+                            val bitrate = fmt.optInt("bitrate", 0)
+                            val audioBonus = if (mime.startsWith("audio/")) 200_000 else 0
+                            val mp4Bonus = if (mime.contains("mp4")) 50_000 else 0
+                            val score = bitrate + audioBonus + mp4Bonus
+                            if (score > bestScore) {
+                                bestScore = score
+                                bestUrl = url
+                            }
                         }
                     }
                 }
-                bestUrl
+                bestUrl?.let { StreamResolution(url = it, source = spec.label) }
             }
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun decryptSaavnUrl(encrypted: String): String? {
+        if (encrypted.isBlank()) return null
+        return try {
+            val keySpec = SecretKeySpec("38346591".toByteArray(Charsets.UTF_8), "DES")
+            val cipher = Cipher.getInstance("DES/ECB/PKCS5Padding")
+            cipher.init(Cipher.DECRYPT_MODE, keySpec)
+            val decoded = Base64.decode(encrypted, Base64.DEFAULT)
+            val raw = String(cipher.doFinal(decoded), Charsets.UTF_8)
+            raw.replace(Regex("_[0-9]+(_p)?\\.(mp4|mp3)", RegexOption.IGNORE_CASE), "_320.mp4")
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun resolveJioSaavnStreamUrl(title: String, artist: String): StreamResolution? {
+        val cleanTitle = title.replace(Regex("\\s*[(\\[].*?[)\\]]"), "").trim()
+        val firstArtist = artist.split(",", "&").firstOrNull()?.trim().orEmpty()
+        val q = URLEncoder.encode("$cleanTitle $firstArtist".trim(), "UTF-8")
+        if (q.isBlank()) return null
+
+        // Tier 1: saavn.dev
+        try {
+            val req = Request.Builder().url("https://saavn.dev/api/search/songs?query=$q&limit=3").build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val results = JSONObject(resp.body?.string() ?: "{}")
+                        .optJSONObject("data")?.optJSONArray("results")
+                    if (results != null && results.length() > 0) {
+                        val downloads = results.optJSONObject(0)?.optJSONArray("downloadUrl")
+                        if (downloads != null && downloads.length() > 0) {
+                            var best: String? = null
+                            for (i in 0 until downloads.length()) {
+                                val entry = downloads.optJSONObject(i) ?: continue
+                                val url = entry.optString("url").ifBlank { entry.optString("link") }
+                                if (entry.optString("quality").contains("320") && url.isNotBlank()) {
+                                    best = url
+                                    break
+                                }
+                                if (url.isNotBlank()) best = url
+                            }
+                            if (!best.isNullOrBlank()) return StreamResolution(url = best, source = "JioSaavn 320k")
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+
+        // Tier 2: Direct JioSaavn API + DES decryption
+        try {
+            val req = Request.Builder()
+                .url("https://www.jiosaavn.com/api.php?__call=search.getResults&_marker=0&q=$q&ctx=android&_format=json&p=1&n=3")
+                .header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 14)")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val results = JSONObject(resp.body?.string() ?: "{}").optJSONArray("results")
+                    if (results != null && results.length() > 0) {
+                        val first = results.optJSONObject(0)
+                        val enc = first?.optJSONObject("more_info")?.optString("encrypted_media_url")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: first?.optString("encrypted_media_url").orEmpty()
+                        decryptSaavnUrl(enc)?.takeIf { it.isNotBlank() }?.let {
+                            return StreamResolution(url = it, source = "JioSaavn 320k")
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+
+        return null
+    }
+
+    suspend fun resolveAudioStreamUrl(
+        videoId: String,
+        title: String = "",
+        artist: String = "",
+        skipYouTube: Boolean = false
+    ): StreamResolution? = withContext(Dispatchers.IO) {
+        if (!skipYouTube && videoId.isNotBlank()) {
+            for (spec in playerClients) {
+                tryYouTubePlayerClient(spec, videoId)?.let { return@withContext it }
+            }
+        }
+        if (title.isNotBlank()) {
+            resolveJioSaavnStreamUrl(title, artist)?.let { return@withContext it }
+        }
+        null
     }
 
     suspend fun setLike(videoId: String, like: Boolean): Boolean {

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import fm.cassette.nativeapp.data.AlbumDetail
 import fm.cassette.nativeapp.data.ArtistDetail
+import fm.cassette.nativeapp.data.LocalPlaylist
 import fm.cassette.nativeapp.data.ShelfItem
 import fm.cassette.nativeapp.data.Track
 import fm.cassette.nativeapp.ui.components.TrackListRow
@@ -34,7 +35,8 @@ fun AlbumDetailScreen(
     likedIds: Set<String>,
     onBack: () -> Unit,
     onPlayTrack: (Track, List<Track>) -> Unit,
-    onToggleLike: (Track) -> Unit
+    onToggleLike: (Track) -> Unit,
+    onTrackMore: (Track) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -93,7 +95,8 @@ fun AlbumDetailScreen(
                     isActive = track.id == activeTrackId,
                     isLiked = likedIds.contains(track.id),
                     onClick = { onPlayTrack(track, detail.tracks) },
-                    onToggleLike = { onToggleLike(track) }
+                    onToggleLike = { onToggleLike(track) },
+                    onMoreClick = { onTrackMore(track) }
                 )
             }
         }
@@ -109,6 +112,7 @@ fun ArtistDetailScreen(
     onBack: () -> Unit,
     onPlayTrack: (Track, List<Track>) -> Unit,
     onToggleLike: (Track) -> Unit,
+    onTrackMore: (Track) -> Unit,
     onOpenShelfItem: (ShelfItem) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -149,7 +153,8 @@ fun ArtistDetailScreen(
                         isActive = track.id == activeTrackId,
                         isLiked = likedIds.contains(track.id),
                         onClick = { onPlayTrack(track, detail.topSongs) },
-                        onToggleLike = { onToggleLike(track) }
+                        onToggleLike = { onToggleLike(track) },
+                        onMoreClick = { onTrackMore(track) }
                     )
                 }
             }
@@ -166,6 +171,87 @@ fun ArtistDetailScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun LocalPlaylistDetailScreen(
+    playlist: LocalPlaylist?,
+    activeTrackId: String?,
+    likedIds: Set<String>,
+    onBack: () -> Unit,
+    onPlayTrack: (Track, List<Track>) -> Unit,
+    onToggleLike: (Track) -> Unit,
+    onTrackMore: (Track) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+        }
+
+        if (playlist == null) return
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 140.dp)
+        ) {
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val thumb = playlist.tracks.firstOrNull()?.thumbnail
+                    if (!thumb.isNullOrBlank()) {
+                        AsyncImage(
+                            model = thumb,
+                            contentDescription = playlist.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(160.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF18181B))
+                        )
+                        Spacer(Modifier.height(14.dp))
+                    }
+                    Text(playlist.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("${playlist.tracks.size} tracks", color = Color(0xFFA1A1AA), fontSize = 13.sp)
+                    Spacer(Modifier.height(14.dp))
+                    if (playlist.tracks.isNotEmpty()) {
+                        Button(
+                            onClick = { onPlayTrack(playlist.tracks.first(), playlist.tracks) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                            shape = RoundedCornerShape(24.dp)
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Play", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            if (playlist.tracks.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No tracks yet — tap ⋮ on any song to add it here", color = Color(0xFF71717A), fontSize = 13.sp)
+                    }
+                }
+            }
+            items(playlist.tracks) { track ->
+                TrackListRow(
+                    track = track,
+                    isActive = track.id == activeTrackId,
+                    isLiked = likedIds.contains(track.id),
+                    onClick = { onPlayTrack(track, playlist.tracks) },
+                    onToggleLike = { onToggleLike(track) },
+                    onMoreClick = { onTrackMore(track) }
+                )
             }
         }
     }

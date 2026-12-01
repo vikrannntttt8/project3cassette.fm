@@ -28,14 +28,16 @@ import fm.cassette.nativeapp.ui.components.TrackListRow
 @Composable
 fun HomeScreen(
     feed: HomeFeed,
+    recentlyPlayed: List<Track>,
     loading: Boolean,
     activeTrackId: String?,
     likedIds: Set<String>,
     onPlayTrack: (Track, List<Track>) -> Unit,
     onToggleLike: (Track) -> Unit,
+    onTrackMore: (Track) -> Unit,
     onOpenShelfItem: (ShelfItem) -> Unit
 ) {
-    if (loading && feed.quickPicks.isEmpty()) {
+    if (loading && feed.quickPicks.isEmpty() && recentlyPlayed.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp)
         }
@@ -46,6 +48,49 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 140.dp)
     ) {
+        if (recentlyPlayed.isNotEmpty()) {
+            item {
+                SectionHeader("Quick Replay")
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(recentlyPlayed.take(12)) { track ->
+                        Column(
+                            modifier = Modifier
+                                .width(126.dp)
+                                .clickable { onPlayTrack(track, recentlyPlayed) }
+                        ) {
+                            AsyncImage(
+                                model = track.thumbnail,
+                                contentDescription = track.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(126.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF141418))
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = track.title,
+                                color = if (track.id == activeTrackId) Color.White else Color(0xFFF4F4F5),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = track.artist,
+                                color = Color(0xFF71717A),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (feed.listenAgain.isNotEmpty()) {
             item {
                 SectionHeader("Listen Again")
@@ -56,7 +101,8 @@ fun HomeScreen(
                     isActive = track.id == activeTrackId,
                     isLiked = likedIds.contains(track.id),
                     onClick = { onPlayTrack(track, feed.listenAgain) },
-                    onToggleLike = { onToggleLike(track) }
+                    onToggleLike = { onToggleLike(track) },
+                    onMoreClick = { onTrackMore(track) }
                 )
             }
         }
@@ -71,7 +117,8 @@ fun HomeScreen(
                     isActive = track.id == activeTrackId,
                     isLiked = likedIds.contains(track.id),
                     onClick = { onPlayTrack(track, feed.quickPicks) },
-                    onToggleLike = { onToggleLike(track) }
+                    onToggleLike = { onToggleLike(track) },
+                    onMoreClick = { onTrackMore(track) }
                 )
             }
         }

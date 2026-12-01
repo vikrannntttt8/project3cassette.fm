@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Innertube, UniversalCache, ClientType, Platform } from 'youtubei.js';
 import { cleanTrackTitle } from '../utils/titleCleaner.js';
 
@@ -9,10 +9,37 @@ Platform.shim.eval = (data, env) => {
 };
 
 const SESSION_FILE = '.yt_session.json';
+const BROWSER_COOKIE_KEY = 'yt_music_session_cookie';
+const isNode = typeof window === 'undefined';
 
-function getPersistedCookie() {
+let nodeFsModule = null;
+async function getNodeFs() {
+  if (!isNode) return null;
+  if (!nodeFsModule) {
+    const modName = 'node:fs';
+    nodeFsModule = await import(/* @vite-ignore */ modName);
+  }
+  return nodeFsModule.default || nodeFsModule;
+}
+
+function getPersistedCookieSync() {
+  if (!isNode) {
+    try {
+      return localStorage.getItem(BROWSER_COOKIE_KEY) || null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function getPersistedCookieAsync() {
+  if (!isNode) {
+    return getPersistedCookieSync();
+  }
   try {
-    if (fs.existsSync(SESSION_FILE)) {
+    const fs = await getNodeFs();
+    if (fs && fs.existsSync(SESSION_FILE)) {
       const data = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8'));
       return data.cookie || null;
     }
@@ -22,8 +49,17 @@ function getPersistedCookie() {
   return null;
 }
 
-function savePersistedCookie(cookie) {
+async function savePersistedCookie(cookie) {
+  if (!isNode) {
+    try {
+      if (cookie) localStorage.setItem(BROWSER_COOKIE_KEY, cookie);
+      else localStorage.removeItem(BROWSER_COOKIE_KEY);
+    } catch {}
+    return;
+  }
   try {
+    const fs = await getNodeFs();
+    if (!fs) return;
     if (cookie) {
       fs.writeFileSync(SESSION_FILE, JSON.stringify({ cookie, savedAt: new Date().toISOString() }, null, 2));
       console.log('[Innertube] Persisted YouTube session cookie to', SESSION_FILE);
@@ -36,9 +72,61 @@ function savePersistedCookie(cookie) {
   }
 }
 
+// Native Capacitor HTTP fetch adapter so InnerTube can send Cookie/Origin/User-Agent without CORS or header stripping
+async function capacitorNativeFetch(input, init = {}) {
+  const isReq = typeof Request !== 'undefined' && input instanceof Request;
+  const url = isReq ? input.url : String(input);
+  const method = (init.method || (isReq ? input.method : 'GET')).toUpperCase();
+
+  const headersObj = {};
+  const addHeaders = (h) => {
+    if (!h) return;
+    if (typeof Headers !== 'undefined' && h instanceof Headers) {
+      h.forEach((v, k) => { headersObj[k] = v; });
+    } else if (Array.isArray(h)) {
+      h.forEach(([k, v]) => { headersObj[k] = v; });
+    } else if (typeof h === 'object') {
+      Object.entries(h).forEach(([k, v]) => { if (v !== undefined) headersObj[k] = String(v); });
+    }
+  };
+  if (isReq) addHeaders(input.headers);
+  addHeaders(init.headers);
+
+  let data = init.body;
+  if (isReq && data === undefined && method !== 'GET' && method !== 'HEAD') {
+    try { data = await input.clone().text(); } catch {}
+  }
+  if (data instanceof Uint8Array || data instanceof ArrayBuffer) {
+    data = new TextDecoder().decode(data);
+  }
+
+  const res = await CapacitorHttp.request({
+    url,
+    method,
+    headers: headersObj,
+    data: data !== undefined ? data : undefined,
+    responseType: 'text',
+  });
+
+  const bodyStr = typeof res.data === 'string' ? res.data : JSON.stringify(res.data ?? '');
+  const respHeaders = new Headers();
+  if (res.headers && typeof res.headers === 'object') {
+    Object.entries(res.headers).forEach(([k, v]) => {
+      if (v !== undefined && v !== null) {
+        try { respHeaders.set(k, Array.isArray(v) ? v.join(', ') : String(v)); } catch {}
+      }
+    });
+  }
+
+  return new Response(bodyStr, {
+    status: res.status || 200,
+    headers: respHeaders,
+  });
+}
+
 let innertubeInstance = null;
 let initPromise = null;
-let currentSessionCookie = getPersistedCookie();
+let currentSessionCookie = getPersistedCookieSync();
 
 export function setSessionCookie(cookie) {
   currentSessionCookie = cookie || null;
@@ -68,21 +156,31 @@ export async function getInnertube(forceRefresh = false) {
   }
 
   if (!initPromise) {
-    const savedCookie = currentSessionCookie || getPersistedCookie();
+    initPromise = (async () => {
+      const savedCookie = currentSessionCookie || await getPersistedCookieAsync();
+      currentSessionCookie = savedCookie;
 
-    initPromise = Innertube.create({
-      cache: new UniversalCache(true), // In-memory cache to prevent stale player decipher errors
-      client_type: ClientType.MUSIC, // WEB_REMIX YouTube Music client
-      cookie: savedCookie || undefined,
-    }).then((yt) => {
-      innertubeInstance = yt;
-      console.log('[Innertube] Initialized YouTube Music client! Logged in:', !!yt.session.logged_in);
-      return yt;
-    }).catch((err) => {
-      initPromise = null;
-      console.error('[Innertube] Init error:', err);
-      throw err;
-    });
+      const options = {
+        cache: new UniversalCache(true), // In-memory cache to prevent stale player decipher errors
+        client_type: ClientType.MUSIC, // WEB_REMIX YouTube Music client
+        cookie: savedCookie || undefined,
+      };
+
+      if (!isNode && Capacitor.isNativePlatform()) {
+        options.fetch = capacitorNativeFetch;
+      }
+
+      try {
+        const yt = await Innertube.create(options);
+        innertubeInstance = yt;
+        console.log('[Innertube] Initialized YouTube Music client! Logged in:', !!yt.session.logged_in);
+        return yt;
+      } catch (err) {
+        initPromise = null;
+        console.error('[Innertube] Init error:', err);
+        throw err;
+      }
+    })();
   }
 
   return initPromise;

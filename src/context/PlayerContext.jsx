@@ -1,4 +1,5 @@
 import { createContext, useContext, useRef, useState, useCallback, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { fetchSongLyrics } from '../utils/saavn.js';
 import { resolveYouTubeVideoId } from '../utils/youtubeEngine.js';
 import { DEMO_LRC } from '../utils/lrcParser.js';
@@ -229,7 +230,7 @@ export function PlayerProvider({ children }) {
 
   const initWebAudio = useCallback(() => {
     const a = audioElementRef.current;
-    if (!a || typeof window === 'undefined') return;
+    if (!a || typeof window === 'undefined' || Capacitor.isNativePlatform()) return;
     try {
       if (!audioCtxRef.current) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -605,15 +606,25 @@ export function PlayerProvider({ children }) {
       // 3. Resolve stream URL
       const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
       const codec = settings.audioCodec && settings.audioCodec !== 'auto' ? settings.audioCodec : (isAndroid ? 'mp4' : 'auto');
-      fetch(apiUrl(`/api/stream/${targetVid}?format=json&quality=${audioQuality}&codec=${codec}`))
-        .then((r) => (r.ok ? r.json() : null))
-        .then((meta) => { if (meta) prefetchedStreamMetaRef.current = meta; })
-        .catch(() => {});
-      const streamUrl = apiUrl(`/api/stream/${targetVid}?quality=${audioQuality}&codec=${codec}`);
+      let streamUrl = '';
+      if (Capacitor.isNativePlatform()) {
+        const metaRes = await fetch(apiUrl(`/api/stream/${targetVid}?format=json&quality=${audioQuality}&codec=${codec}`)).catch(() => null);
+        const meta = metaRes?.ok ? await metaRes.json().catch(() => null) : null;
+        if (meta) {
+          prefetchedStreamMetaRef.current = meta;
+          streamUrl = meta.url || '';
+        }
+      } else {
+        fetch(apiUrl(`/api/stream/${targetVid}?format=json&quality=${audioQuality}&codec=${codec}`))
+          .then((r) => (r.ok ? r.json() : null))
+          .then((meta) => { if (meta) prefetchedStreamMetaRef.current = meta; })
+          .catch(() => {});
+        streamUrl = apiUrl(`/api/stream/${targetVid}?quality=${audioQuality}&codec=${codec}`);
+      }
 
         // 4. Pre-buffer secondary HTML5 Audio element with 2-second decoding watchdog
         const nextAudio = nextAudioElementRef.current;
-        if (nextAudio) {
+        if (nextAudio && streamUrl) {
           nextAudio.src = streamUrl;
           nextAudio.preload = 'auto';
           nextAudio.load();
@@ -686,11 +697,25 @@ export function PlayerProvider({ children }) {
         const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
         const codec = settings.audioCodec && settings.audioCodec !== 'auto' ? settings.audioCodec : (isAndroid ? 'mp4' : 'auto');
         const effectiveQuality = settings.dataSaver ? 'datasaver' : audioQuality;
-        fetch(apiUrl(`/api/stream/${targetVideoId}?format=json&quality=${effectiveQuality}&codec=${codec}`))
-          .then((r) => (r.ok ? r.json() : null))
-          .then((meta) => { if (meta) setActiveStreamMeta(meta); })
-          .catch(() => {});
-        streamUrl = apiUrl(`/api/stream/${targetVideoId}?quality=${effectiveQuality}&codec=${codec}`);
+
+        if (Capacitor.isNativePlatform()) {
+          try {
+            const metaRes = await fetch(apiUrl(`/api/stream/${targetVideoId}?format=json&quality=${effectiveQuality}&codec=${codec}`));
+            if (metaRes.ok) {
+              const meta = await metaRes.json();
+              if (meta) setActiveStreamMeta(meta);
+              streamUrl = meta?.url || '';
+            }
+          } catch (err) {
+            console.warn('[Audio Engine] Native stream resolve failed:', err);
+          }
+        } else {
+          fetch(apiUrl(`/api/stream/${targetVideoId}?format=json&quality=${effectiveQuality}&codec=${codec}`))
+            .then((r) => (r.ok ? r.json() : null))
+            .then((meta) => { if (meta) setActiveStreamMeta(meta); })
+            .catch(() => {});
+          streamUrl = apiUrl(`/api/stream/${targetVideoId}?quality=${effectiveQuality}&codec=${codec}`);
+        }
       }
 
       if (streamUrl) {
@@ -1458,7 +1483,7 @@ export function PlayerProvider({ children }) {
       {/* ── Primary Persistent HTML5 Audio Element ── */}
       <audio
         ref={audioElementRef}
-        crossOrigin="anonymous"
+        crossOrigin={Capacitor.isNativePlatform() ? undefined : 'anonymous'}
         playsInline
         preload="auto"
         onPlay={() => {

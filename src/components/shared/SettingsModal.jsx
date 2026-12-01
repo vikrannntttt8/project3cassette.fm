@@ -312,7 +312,7 @@ export default function SettingsModal({ isOpen, onClose }) {
     {
       id: 'account',
       label: 'Account & Cloud Sync',
-      description: 'Google login, Supabase cloud library backup & device sync',
+      description: 'Google login, YouTube Music 2-way sync & account status',
       icon: 'account_circle',
       badgeBg: 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/25',
     },
@@ -956,8 +956,8 @@ export default function SettingsModal({ isOpen, onClose }) {
         return (
           <div className="space-y-6 animate-fade-in text-white pb-6">
             <MonochromeCard
-              title="Cloud Synchronization"
-              subtitle="Supabase PostgreSQL sync for playlists, liked songs, and history"
+              title="YouTube Music 2-Way Sync"
+              subtitle="Live Google account sync for playlists, liked songs, and recommendations"
               icon="cloud_sync"
               headerAction={
                 user && (
@@ -969,7 +969,7 @@ export default function SettingsModal({ isOpen, onClose }) {
                     <span className={`material-symbols-outlined text-[15px] ${syncLoading ? 'animate-spin' : ''}`}>
                       sync
                     </span>
-                    {syncLoading ? 'Syncing...' : 'Sync Cloud'}
+                    {syncLoading ? 'Syncing...' : 'Sync YouTube'}
                   </button>
                 )
               }

@@ -649,7 +649,7 @@ function HomeDefault({ activeChip, onPlaySong, onAlbumClick, onArtistClick, onAd
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       controller.abort();
-    }, 7000);
+    }, 15000);
 
     setLoading(true);
     fetch(apiUrl('/api/home/feed'), { signal: controller.signal })
@@ -671,6 +671,7 @@ function HomeDefault({ activeChip, onPlaySong, onAlbumClick, onArtistClick, onAd
           setFeedData(FALLBACK_HOME_FEED);
         } else {
           setFeedData({
+            listenAgain: Array.isArray(data?.listenAgain) ? data.listenAgain : [],
             quickPicks: hasQuickPicks ? data.quickPicks : FALLBACK_HOME_FEED.quickPicks,
             dailyMixes: Array.isArray(data?.dailyMixes) && data.dailyMixes.length > 0 ? data.dailyMixes : FALLBACK_HOME_FEED.dailyMixes,
             trendingAlbums: hasTrendingAlbums ? data.trendingAlbums : FALLBACK_HOME_FEED.trendingAlbums,
@@ -736,6 +737,20 @@ function HomeDefault({ activeChip, onPlaySong, onAlbumClick, onArtistClick, onAd
   const dailyMixes = feedData?.dailyMixes?.length ? feedData.dailyMixes : FALLBACK_HOME_FEED.dailyMixes;
   const trendingAlbums = feedData?.trendingAlbums?.length ? feedData.trendingAlbums : FALLBACK_HOME_FEED.trendingAlbums;
   const dynamicSections = feedData?.dynamicSections || FALLBACK_HOME_FEED.dynamicSections;
+
+  // Merge local playback history with live YouTube Music Listen Again / Liked tracks
+  const listenAgainTracks = (() => {
+    const map = new Map();
+    (history || []).forEach((s) => {
+      const k = s?.id || s?.videoId;
+      if (k && !map.has(k)) map.set(k, s);
+    });
+    (feedData?.listenAgain || []).forEach((s) => {
+      const k = s?.id || s?.videoId;
+      if (k && !map.has(k)) map.set(k, s);
+    });
+    return Array.from(map.values());
+  })();
 
   const quickPickColumns = chunkArray(quickPicks, 4);
 
@@ -871,25 +886,25 @@ function HomeDefault({ activeChip, onPlaySong, onAlbumClick, onArtistClick, onAd
   // 5. Default: All Feed View
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
-      {/* ── 1. Listen Again (If history exists & setting enabled) ──── */}
-      {showListenAgain && history && history.length > 0 && (
+      {/* ── 1. Listen Again (Synced YouTube + Local History) ──── */}
+      {showListenAgain && listenAgainTracks.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-accent text-[20px]">history</span>
             <div>
               <h2 className="text-headline-sm font-bold text-white tracking-tight">Listen Again</h2>
-              <p className="text-body-xs text-neutral-400">Jump back into your recent tracks</p>
+              <p className="text-body-xs text-neutral-400">Jump back into your recent &amp; favorite tracks</p>
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {history.slice(0, 6).map((s, idx) => (
+            {listenAgainTracks.slice(0, 6).map((s, idx) => (
               <SongRow
                 key={`hist-${s.id}-${idx}`}
                 song={s}
                 index={idx}
                 isActive={currentSong?.id === s.id}
                 isPlaying={currentSong?.id === s.id && isPlaying}
-                onPlay={() => onPlaySong(s, history)}
+                onPlay={() => onPlaySong(s, listenAgainTracks)}
                 onAddToPlaylist={() => onAddToPlaylist(s)}
               />
             ))}
@@ -1031,7 +1046,7 @@ function HomeDefault({ activeChip, onPlaySong, onAlbumClick, onArtistClick, onAd
       )}
 
       {/* ── 5. Extra Dynamic Shelves from YouTube Music Feed ───── */}
-      {dynamicSections.slice(1).map((sec) => (
+      {dynamicSections.map((sec) => (
         <section key={sec.id} className="flex flex-col">
           <ShelfHeader
             title={sec.title}
@@ -1044,12 +1059,20 @@ function HomeDefault({ activeChip, onPlaySong, onAlbumClick, onArtistClick, onAd
             ref={dynamicShelvesRef}
             className="flex flex-row gap-3.5 overflow-x-auto no-scrollbar snap-x scroll-smooth pb-2"
           >
-            {sec.items.slice(0, 8).map((it) => (
+            {sec.items.slice(0, 10).map((it) => (
               <button
                 key={it.id}
                 onClick={() => {
-                  if (it.type === 'album') onAlbumClick(it);
-                  else playMix(it);
+                  const bid = it.browseId || it.id || '';
+                  if (it.type === 'artist' || bid.startsWith('UC')) {
+                    onArtistClick(it.title, bid);
+                  } else if (it.type === 'album' || it.type === 'playlist' || bid.startsWith('VL') || bid.startsWith('PL') || bid.startsWith('MPRE')) {
+                    onAlbumClick({ ...it, id: bid, browseId: bid });
+                  } else if (it.videoId) {
+                    onPlaySong(it);
+                  } else {
+                    playMix(it);
+                  }
                 }}
                 className="group flex flex-col gap-2 rounded-2xl p-3 bg-[#18181a] hover:bg-[#222225] border border-white/5 hover:border-accent/40 transition-all text-left w-40 sm:w-44 flex-shrink-0 snap-start cursor-pointer"
               >

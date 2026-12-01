@@ -138,18 +138,18 @@ export default function Sidebar() {
         <button
           onClick={() => openAuthModal(user ? 'profile' : 'signin')}
           className="flex items-center gap-3 px-3 py-2 rounded-2xl text-neutral-400 hover:text-white hover:bg-white/[0.05] transition-all duration-150 w-full text-left group min-h-[42px] cursor-pointer"
-          title={user ? `${user.user_metadata?.full_name || user.email} (Connected)` : 'Sign in / Create Account'}
+          title={user ? `${user.name || user.user_metadata?.full_name || user.email || 'YouTube Music'} (Connected)` : 'Sign in / Sync YouTube Music'}
         >
           {user ? (
-            user.user_metadata?.avatar_url || user.user_metadata?.picture ? (
+            (user.avatar || user.user_metadata?.avatar_url || user.user_metadata?.picture) ? (
               <img
-                src={user.user_metadata.avatar_url || user.user_metadata.picture}
-                alt=""
+                src={user.avatar || user.user_metadata?.avatar_url || user.user_metadata?.picture}
+                alt={user.name || 'Profile'}
                 className="w-6 h-6 rounded-full object-cover border border-accent/40"
               />
             ) : (
               <div className="w-6 h-6 rounded-full bg-accent text-black font-bold text-[10px] flex items-center justify-center">
-                {getInitials(user.user_metadata?.full_name || user.user_metadata?.name, user.email)}
+                {getInitials(user.name || user.user_metadata?.full_name || user.user_metadata?.name, user.handle || user.email)}
               </div>
             )
           ) : (
@@ -159,10 +159,10 @@ export default function Sidebar() {
           )}
           <div className="flex flex-col min-w-0 flex-1">
             <span className="text-body-sm font-semibold truncate text-white">
-              {user ? (user.user_metadata?.full_name || user.user_metadata?.name || 'Account') : 'Sign In / Sync'}
+              {user ? (user.name || user.user_metadata?.full_name || user.user_metadata?.name || 'Account') : 'Sign In / Sync'}
             </span>
             <span className="text-[10px] font-mono text-neutral-500 truncate">
-              {user ? 'Cloud Active' : 'Supabase Cloud'}
+              {user ? (user.handle || '2-Way Sync Active') : 'YouTube Music'}
             </span>
           </div>
         </button>

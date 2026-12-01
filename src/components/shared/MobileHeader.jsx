@@ -56,18 +56,18 @@ export default function MobileHeader({ onSearchClick }) {
           onClick={() => openAuthModal(user ? 'profile' : 'signin')}
           className="w-9 h-9 flex items-center justify-center rounded-full text-neutral-400 hover:text-white bg-[#18181a] border border-white/5 active:scale-95 transition-all cursor-pointer overflow-hidden"
           aria-label={user ? 'Account profile' : 'Sign in'}
-          title={user ? `${user.user_metadata?.full_name || user.email} (Connected)` : 'Sign in to cassette.fm'}
+          title={user ? `${user.name || user.user_metadata?.full_name || user.email || 'YouTube Music'} (Connected)` : 'Sign in to cassette.fm'}
         >
           {user ? (
-            user.user_metadata?.avatar_url || user.user_metadata?.picture ? (
+            (user.avatar || user.user_metadata?.avatar_url || user.user_metadata?.picture) ? (
               <img
-                src={user.user_metadata.avatar_url || user.user_metadata.picture}
-                alt=""
+                src={user.avatar || user.user_metadata?.avatar_url || user.user_metadata?.picture}
+                alt={user.name || 'Profile'}
                 className="w-full h-full object-cover"
               />
             ) : (
               <span className="text-[11px] font-bold text-accent">
-                {getInitials(user.user_metadata?.full_name || user.user_metadata?.name, user.email)}
+                {getInitials(user.name || user.user_metadata?.full_name || user.user_metadata?.name, user.handle || user.email)}
               </span>
             )
           ) : (

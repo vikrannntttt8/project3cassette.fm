@@ -16,7 +16,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { getAuthConfig, fetchYouTubeMusicLibraryDirect } from '../utils/authSync.js';
-import { likeSongOnYouTube, removeLikeOnYouTube } from '../services/youtubeAuth.js';
+import { likeSongOnYouTube, removeLikeOnYouTube, createPlaylistOnYouTube, addTrackToPlaylistOnYouTube } from '../services/youtubeAuth.js';
 
 const STORAGE_KEYS = {
   liked:         'likedSongs',
@@ -516,10 +516,12 @@ export function useLibrary() {
 
   // ── 5. Playlists ─────────────────────────────────────────────────────
   const createPlaylist = useCallback((title, description = '') => {
+    const cleanTitle = title.trim() || 'My Playlist';
+    const localId = `pl_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     const playlist = {
-      id:          `pl_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      title:       title.trim() || 'My Playlist',
-      name:        title.trim() || 'My Playlist',
+      id:          localId,
+      title:       cleanTitle,
+      name:        cleanTitle,
       description: description.trim(),
       createdAt:   Date.now(),
       updatedAt:   Date.now(),
@@ -532,7 +534,29 @@ export function useLibrary() {
       savePlaylists(next);
       return next;
     });
-    return playlist.id;
+
+    // 2-Way Sync: Create on YouTube Music and attach real playlistId / browseId
+    createPlaylistOnYouTube(cleanTitle, description.trim()).then((ytRes) => {
+      if (ytRes?.success && ytRes.playlistId) {
+        setPlaylists((prev) => {
+          const next = prev.map((p) =>
+            p.id === localId
+              ? {
+                  ...p,
+                  id: ytRes.browseId || ytRes.playlistId,
+                  browseId: ytRes.browseId || ytRes.playlistId,
+                  playlistId: ytRes.playlistId,
+                  source: 'youtube_music',
+                }
+              : p
+          );
+          savePlaylists(next);
+          return next;
+        });
+      }
+    }).catch(() => {});
+
+    return localId;
   }, []);
 
   const deletePlaylist = useCallback((playlistId) => {
@@ -557,9 +581,15 @@ export function useLibrary() {
 
   const addToPlaylist = useCallback((playlistId, song) => {
     if (!song) return;
+    const videoId = String(song.videoId || song.id || '');
+    let targetYtPlaylistId = null;
+
     setPlaylists((prev) => {
       const next = prev.map((p) => {
         if (String(p.id) !== String(playlistId)) return p;
+        if (p.source === 'youtube_music' || p.playlistId || String(p.id).startsWith('VL') || String(p.id).startsWith('PL')) {
+          targetYtPlaylistId = p.playlistId || String(p.id).replace(/^VL/, '');
+        }
         if (p.songs.some((s) => String(s.id || s.videoId) === String(song.id || song.videoId))) return p;
         const thumbnail = p.thumbnail || song.thumbnail;
         return {
@@ -572,6 +602,10 @@ export function useLibrary() {
       savePlaylists(next);
       return next;
     });
+
+    if (targetYtPlaylistId && videoId) {
+      addTrackToPlaylistOnYouTube(targetYtPlaylistId, videoId).catch(() => {});
+    }
   }, []);
 
   const removeFromPlaylist = useCallback((playlistId, songId) => {

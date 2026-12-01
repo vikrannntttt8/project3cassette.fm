@@ -41,7 +41,29 @@ export function getSavedUserProfile() {
  */
 export function isUserLoggedIn() {
   const cookie = getSavedCookie();
-  return !!(cookie && (cookie.includes('SAPISID') || cookie.includes('__Secure-3PAPISID') || cookie.includes('LOGIN_INFO') || cookie.includes('SID=')));
+  if (cookie && (cookie.includes('SAPISID') || cookie.includes('__Secure-3PAPISID') || cookie.includes('LOGIN_INFO') || cookie.includes('SID='))) {
+    return true;
+  }
+  const profile = getSavedUserProfile();
+  return !!(profile && profile.isLoggedIn);
+}
+
+/**
+ * Restore active YouTube Music session from backend (.yt_session.json) if available
+ */
+export async function fetchBackendSession() {
+  try {
+    const res = await fetch(apiUrl('/api/auth/session'));
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data?.success && data?.user?.isLoggedIn) {
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(data.user));
+      return data.user;
+    }
+  } catch (err) {
+    console.warn('[YouTubeAuth] Backend session check warning:', err.message);
+  }
+  return null;
 }
 
 /**
@@ -210,5 +232,42 @@ export async function fetchYouTubeLibrary() {
   } catch (err) {
     console.error('[YouTubeSync] Failed to fetch YouTube library:', err);
     return null;
+  }
+}
+
+/**
+ * 2-Way Sync: Create a playlist on YouTube Music
+ */
+export async function createPlaylistOnYouTube(title, description = '', videoIds = []) {
+  if (!isUserLoggedIn() || !title) return null;
+  try {
+    const res = await fetch(apiUrl('/api/playlist/create'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, description, videoIds }),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (err) {
+    console.warn('[YouTubeSync] Failed to create playlist on YouTube:', err);
+    return null;
+  }
+}
+
+/**
+ * 2-Way Sync: Add a track to a YouTube Music playlist
+ */
+export async function addTrackToPlaylistOnYouTube(playlistId, videoId) {
+  if (!isUserLoggedIn() || !playlistId || !videoId) return false;
+  try {
+    const res = await fetch(apiUrl('/api/playlist/add'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playlistId, videoId }),
+    });
+    return res.ok;
+  } catch (err) {
+    console.warn('[YouTubeSync] Failed to add track to YouTube playlist:', err);
+    return false;
   }
 }

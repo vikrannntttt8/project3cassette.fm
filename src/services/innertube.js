@@ -172,6 +172,37 @@ export async function unsubscribeYouTubeChannel(channelId) {
 }
 
 /**
+ * Create a new playlist on YouTube Music (2-way sync)
+ */
+export async function createYouTubePlaylist(title, description = '', videoIds = []) {
+  if (!title) throw new Error('Missing playlist title');
+  const yt = await getInnertube();
+  const payload = {
+    title,
+    privacyStatus: 'PRIVATE',
+  };
+  if (description) payload.description = description;
+  if (Array.isArray(videoIds) && videoIds.length > 0) payload.videoIds = videoIds;
+  const res = await yt.session.actions.execute('/playlist/create', payload);
+  const playlistId = res?.data?.playlistId || '';
+  return { success: true, playlistId, browseId: playlistId ? `VL${playlistId}` : '' };
+}
+
+/**
+ * Add a track to an existing YouTube Music playlist (2-way sync)
+ */
+export async function addToYouTubePlaylist(playlistId, videoId) {
+  if (!playlistId || !videoId) throw new Error('Missing playlistId or videoId');
+  const cleanId = String(playlistId).replace(/^VL/, '').replace(/^ytm_/, '');
+  const yt = await getInnertube();
+  await yt.session.actions.execute('/browse/edit_playlist', {
+    playlistId: cleanId,
+    actions: [{ action: 'ACTION_ADD_VIDEO', addedVideoId: videoId }],
+  });
+  return { success: true, playlistId: cleanId, videoId };
+}
+
+/**
  * Universal Thumbnail Resolver
  * Deeply inspects all variants of InnerTube & YouTube thumbnail structures:
  * - Array of thumbnail objects: [ { url, width, height }, ... ]
@@ -1478,7 +1509,7 @@ export async function getAlbumDetails(browseId) {
 
   const description = album.header?.description?.text || '';
 
-  const tracks = (album.contents || []).map((s, index) => {
+  const tracks = await Promise.all((album.contents || []).map(async (s, index) => {
     let dur = 0;
     if (typeof s.duration?.seconds === 'number') {
       dur = s.duration.seconds;
@@ -1488,23 +1519,50 @@ export async function getAlbumDetails(browseId) {
       else if (parts.length === 3) dur = parts[0] * 3600 + parts[1] * 60 + parts[2];
     }
 
-    const trackThumb = resolveThumbnail(s, s.id) || thumbnail;
+    const mvType = s.overlay?.content?.endpoint?.payload?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType
+      || s.endpoint?.payload?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType
+      || s.video_type;
+
+    const trackTitle = s.title || `Track ${index + 1}`;
+    const trackArtist = s.artists?.map((a) => a.name).filter(Boolean).join(', ') || artist;
+    let resolvedId = s.id || '';
+    const musicVideoId = mvType === 'MUSIC_VIDEO_TYPE_OMV' ? s.id : undefined;
+
+    // If an EP/Album row links to an Official Music Video (OMV), prefer the studio Art Track (ATV)
+    if (mvType === 'MUSIC_VIDEO_TYPE_OMV' && trackTitle) {
+      try {
+        const atvRes = await yt.music.search(`${trackTitle} ${trackArtist}`, { type: 'song' }).catch(() => null);
+        const candidates = (atvRes?.songs?.contents || atvRes?.contents || []).map(parseSongItem);
+        const atvMatch = candidates.find(
+          (c) => c.isAudioTrack && c.id && c.title?.toLowerCase() === trackTitle.toLowerCase()
+        ) || candidates.find((c) => c.isAudioTrack && c.id);
+        if (atvMatch?.id) {
+          resolvedId = atvMatch.id;
+        }
+      } catch {}
+    }
+
+    // Lock album/EP tracks to the square album cover so video frames don't override album art
+    const trackThumb = thumbnail || resolveThumbnail(s, resolvedId);
 
     return {
-      id: s.id || '',
-      videoId: s.id || '',
+      id: resolvedId,
+      videoId: resolvedId,
+      musicVideoId,
       trackNumber: index + 1,
-      title: s.title || `Track ${index + 1}`,
-      artist: s.artists?.map((a) => a.name).filter(Boolean).join(', ') || artist,
+      title: trackTitle,
+      artist: trackArtist,
       artistId: artistId,
       album: title,
+      albumId: browseId,
       duration: dur,
       thumbnail: trackThumb,
       cover: trackThumb,
+      isAudioTrack: true,
       isOfficial: true,
       type: 'song',
     };
-  }).filter((t) => t.id);
+  })).then((list) => list.filter((t) => t.id));
 
   return {
     id: browseId,
@@ -1603,31 +1661,32 @@ export async function getWatchNext(videoId) {
 export async function getHomeFeedData() {
   const yt = await getInnertube();
   try {
-    const [feedRes, quickPicksRes, trendingAlbumsRes] = await Promise.allSettled([
+    const isLoggedIn = !!yt.session.logged_in;
+    const [feedRes, lmRes] = await Promise.allSettled([
       yt.music.getHomeFeed(),
-      yt.music.search('top hits songs', { type: 'song' }),
-      yt.music.search('top trending albums', { type: 'album' }),
+      isLoggedIn ? yt.music.getPlaylist('LM').catch(() => null) : Promise.resolve(null),
     ]);
 
-    // Parse sections from YouTube Music live home feed
-    const rawFeed = feedRes.status === 'fulfilled' ? feedRes.value : null;
-    let allFeedSections = Array.isArray(rawFeed?.sections) ? [...rawFeed.sections] : [];
+    // Parse sections from YouTube Music live home feed + up to 3 continuations
+    let currentFeed = feedRes.status === 'fulfilled' ? feedRes.value : null;
+    const allFeedSections = Array.isArray(currentFeed?.sections) ? [...currentFeed.sections] : [];
 
-    // YouTube Music returns Quick Picks and deeper shelves in the continuation of the home feed
-    if (rawFeed?.has_continuation) {
+    for (let i = 0; i < 3 && currentFeed?.has_continuation; i++) {
       try {
-        const continuation = await rawFeed.getContinuation();
-        if (continuation?.sections && Array.isArray(continuation.sections)) {
-          allFeedSections = [...allFeedSections, ...continuation.sections];
+        currentFeed = await currentFeed.getContinuation();
+        if (currentFeed?.sections && Array.isArray(currentFeed.sections)) {
+          allFeedSections.push(...currentFeed.sections);
         }
       } catch (contErr) {
         console.warn('[Innertube] Home feed continuation warning:', contErr.message);
+        break;
       }
     }
 
     // Dynamic YouTube Music sections
     const dynamicSections = [];
     let extractedQuickPicks = [];
+    let extractedListenAgain = [];
     let extractedAlbums = [];
 
     for (const sec of allFeedSections) {
@@ -1636,14 +1695,18 @@ export async function getHomeFeedData() {
 
       const lowerTitle = title.toLowerCase();
 
-      // Check if this shelf represents Quick Picks / Start instant radio
       if (lowerTitle.includes('quick picks') || lowerTitle.includes('start radio')) {
         extractedQuickPicks = sec.contents
           .map(parseSongItem)
           .filter((s) => s.id && s.id.length >= 10);
       }
 
-      // Check if this shelf is albums
+      if (lowerTitle.includes('listen again') && !extractedListenAgain.length) {
+        extractedListenAgain = sec.contents
+          .map(parseSongItem)
+          .filter((s) => s.id && s.id.length >= 10);
+      }
+
       if (lowerTitle.includes('albums') && !extractedAlbums.length) {
         extractedAlbums = sec.contents.map((a) => {
           const thumb = resolveThumbnail(a, a.id);
@@ -1661,17 +1724,20 @@ export async function getHomeFeedData() {
       }
 
       const items = sec.contents.map((item) => {
-        const id = item.id || item.video_id || '';
+        const id = item.id || item.video_id || item.endpoint?.payload?.browseId || '';
         const itemTitle = item.title?.text || (typeof item.title === 'string' ? item.title : '') || 'Untitled';
         const subtitle = item.subtitle?.text || (typeof item.subtitle === 'string' ? item.subtitle : '') || '';
         const thumb = resolveThumbnail(item, id);
-        const type = item.item_type || (item.endpoint?.name?.includes('browse') ? 'playlist' : 'song');
+        const browseId = item.endpoint?.payload?.browseId || (id.startsWith('VL') || id.startsWith('PL') || id.startsWith('MPRE') || id.startsWith('UC') ? id : '');
+        const isSong = !browseId && (item.item_type === 'song' || item.endpoint?.name === 'watchEndpoint');
+        const type = item.item_type || (browseId?.startsWith('MPRE') ? 'album' : browseId?.startsWith('UC') ? 'artist' : browseId ? 'playlist' : 'song');
 
         return {
           id,
-          browseId: id,
-          videoId: id,
+          browseId: browseId || id,
+          videoId: isSong ? id : '',
           title: itemTitle,
+          artist: item.artists?.map((x) => x.name).filter(Boolean).join(', ') || subtitle.split('•')[0]?.trim() || '',
           subtitle,
           thumbnail: thumb,
           cover: thumb,
@@ -1679,7 +1745,7 @@ export async function getHomeFeedData() {
         };
       }).filter((it) => it.id);
 
-      if (items.length > 0) {
+      if (items.length > 0 && !dynamicSections.some((s) => s.title === title)) {
         dynamicSections.push({
           id: title.toLowerCase().replace(/[^\w]/g, '-'),
           title,
@@ -1688,10 +1754,23 @@ export async function getHomeFeedData() {
       }
     }
 
-    // Quick Picks: Prefer real personalized quick picks, fallback to search hits
+    const lmTracks = (lmRes.status === 'fulfilled' && lmRes.value?.items?.length)
+      ? lmRes.value.items.map(parseSongItem).filter((s) => s.id && s.id.length >= 10)
+      : [];
+
+    // Listen Again: Prefer YouTube Music's "Listen again" shelf, fallback to recent Liked tracks if signed in
+    const listenAgain = extractedListenAgain.length > 0
+      ? extractedListenAgain.slice(0, 12)
+      : lmTracks.slice(0, 8);
+
+    // Quick Picks: Prefer personalized Quick Picks; if absent in feed rotation, derive from user's personalized LM / artist mix before generic search
     let quickPicks = extractedQuickPicks;
+    if (!quickPicks.length && lmTracks.length > 0) {
+      quickPicks = lmTracks.slice(0, 20);
+    }
     if (!quickPicks.length) {
-      quickPicks = (quickPicksRes.status === 'fulfilled' ? (quickPicksRes.value.songs?.contents || quickPicksRes.value.contents || []) : [])
+      const searchFallback = await yt.music.search('top hits songs', { type: 'song' }).catch(() => null);
+      quickPicks = (searchFallback?.songs?.contents || searchFallback?.contents || [])
         .map(parseSongItem)
         .filter((s) => s.id && s.id.length >= 10)
         .slice(0, 20);
@@ -1700,7 +1779,8 @@ export async function getHomeFeedData() {
     // Trending Albums: Prefer feed albums, fallback to search
     let trendingAlbums = extractedAlbums;
     if (!trendingAlbums.length) {
-      trendingAlbums = (trendingAlbumsRes.status === 'fulfilled' ? (trendingAlbumsRes.value.albums?.contents || trendingAlbumsRes.value.contents || []) : [])
+      const albumFallback = await yt.music.search('top trending albums', { type: 'album' }).catch(() => null);
+      trendingAlbums = (albumFallback?.albums?.contents || albumFallback?.contents || [])
         .map((a) => {
           const thumb = resolveThumbnail(a);
           return {
@@ -1718,15 +1798,19 @@ export async function getHomeFeedData() {
         .slice(0, 10);
     }
 
+    const mixesSection = dynamicSections.find((s) => s.title.toLowerCase().includes('mix')) || dynamicSections[0];
+
     return {
+      listenAgain,
       quickPicks,
       trendingAlbums,
-      dailyMixes: dynamicSections[0]?.items?.length ? dynamicSections[0].items : quickPicks.slice(0, 6),
+      dailyMixes: mixesSection?.items?.length ? mixesSection.items : quickPicks.slice(0, 6),
       dynamicSections,
     };
   } catch (err) {
     console.error('[Innertube] getHomeFeedData error:', err);
     return {
+      listenAgain: [],
       quickPicks: [],
       trendingAlbums: [],
       dailyMixes: [],

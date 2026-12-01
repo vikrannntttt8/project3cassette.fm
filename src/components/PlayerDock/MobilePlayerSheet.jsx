@@ -52,13 +52,14 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
     closePlayerSheet,
     playerSheetTab,
     setPlayerSheetTabWithHistory,
+    activeStreamMeta,
   } = usePlayer();
 
   const { nowPlayingViewMode = 'Fullscreen', coverClickAction = 'Show Track Info' } = useSettings();
 
   const [addMenuSong, setAddMenuSong] = useState(null);
   const [devicePillOpen, setDevicePillOpen] = useState(false);
-  const [isCassetteMode, setIsCassetteMode] = useState(false);
+  const [displayMode, setDisplayMode] = useState('art'); // 'art' | 'cassette' | 'video'
   const lyricsContainerRef = useRef(null);
   const touchStartYRef = useRef(0);
   const touchStartXRef = useRef(0);
@@ -221,15 +222,15 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
       {activeSheet === 'player' && (
         <div className="flex-1 flex flex-col justify-between px-6 pt-2 pb-[calc(1.25rem+var(--safe-bottom,12px))] min-h-0 overflow-y-auto no-scrollbar relative z-10 max-w-md mx-auto w-full">
           
-          {/* ── High-Res Cover Artwork / Vintage Cassette Card ── */}
+          {/* ── High-Res Cover Artwork / Vintage Cassette / Music Video Card ── */}
           <div className="my-auto pt-1 pb-2 flex flex-col items-center justify-center w-full">
-            {/* View Mode Toggle Pill (Album Art vs Cassette Mode) */}
-            <div className="flex items-center justify-center gap-1.5 mb-2.5 bg-white/5 p-1 rounded-full border border-white/10">
+            {/* View Mode Toggle Pill (Album Art vs Cassette vs Video) */}
+            <div className="flex items-center justify-center gap-1 mb-2.5 bg-white/5 p-1 rounded-full border border-white/10">
               <button
                 type="button"
-                onClick={() => setIsCassetteMode(false)}
+                onClick={() => setDisplayMode('art')}
                 className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer ${
-                  !isCassetteMode
+                  displayMode === 'art'
                     ? 'bg-white text-black shadow-sm font-bold'
                     : 'text-neutral-400 hover:text-white'
                 }`}
@@ -238,19 +239,34 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
               </button>
               <button
                 type="button"
-                onClick={() => setIsCassetteMode(true)}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  isCassetteMode
+                onClick={() => setDisplayMode('cassette')}
+                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
+                  displayMode === 'cassette'
                     ? 'bg-accent text-black shadow-sm font-bold'
                     : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <span className="material-symbols-outlined text-[13px]">album</span>
-                Cassette Mode
+                Cassette
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isPlaying) togglePlay();
+                  setDisplayMode('video');
+                }}
+                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
+                  displayMode === 'video'
+                    ? 'bg-red-500 text-white shadow-sm font-bold'
+                    : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[13px]">smart_display</span>
+                Video
               </button>
             </div>
 
-            {isCassetteMode ? (
+            {displayMode === 'cassette' ? (
               <div className="w-full flex flex-col items-center gap-3 animate-fade-in">
                 <CassetteTape
                   song={currentSong}
@@ -260,6 +276,17 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
                   onClick={togglePlay}
                 />
                 <AnalogVUMeter isPlaying={isPlaying} />
+              </div>
+            ) : displayMode === 'video' ? (
+              <div className="relative aspect-video w-full max-w-[340px] mx-auto rounded-2xl overflow-hidden bg-black border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.9)] animate-fade-in">
+                <iframe
+                  key={currentSong.musicVideoId || currentSong.videoId || currentSong.id}
+                  src={`https://www.youtube.com/embed/${currentSong.musicVideoId || currentSong.videoId || currentSong.id}?autoplay=1&start=${Math.floor(currentTime || 0)}&playsinline=1&rel=0&modestbranding=1`}
+                  title={currentSong.title || 'Music Video'}
+                  className="w-full h-full border-0"
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                />
               </div>
             ) : (
               <div
@@ -521,15 +548,17 @@ export default function MobilePlayerSheet({ isOpen, onClose }) {
                 onClick={() => setDevicePillOpen((p) => !p)}
                 className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#18181a] border border-white/10 hover:border-white/20 text-neutral-300 hover:text-white text-[12px] font-medium transition-all active:scale-95 cursor-pointer shadow-sm"
               >
-                <span className="material-symbols-outlined text-[16px] text-white">speaker</span>
-                <span>Speaker</span>
+                <span className="material-symbols-outlined text-[16px] text-white">graphic_eq</span>
+                <span>{activeStreamMeta?.bitrate ? `${Math.round(activeStreamMeta.bitrate / 1000)}kbps` : 'Audio Stream'}</span>
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               </button>
 
               {devicePillOpen && (
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 p-3 rounded-2xl bg-[#1c1c1f] border border-white/10 shadow-2xl text-center min-w-[200px] z-50 animate-fade-in">
-                  <p className="text-[12px] font-bold text-white">Playback Output</p>
-                  <p className="text-[11px] text-neutral-400 mt-0.5">High-Fidelity Stereo (Lossless / 256kbps)</p>
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 p-3 rounded-2xl bg-[#1c1c1f] border border-white/10 shadow-2xl text-center min-w-[210px] z-50 animate-fade-in">
+                  <p className="text-[12px] font-bold text-white">Active Audio Stream</p>
+                  <p className="text-[11px] text-neutral-400 mt-0.5">
+                    {activeStreamMeta?.codec || 'OPUS / AAC'} • {activeStreamMeta?.bitrate ? `${Math.round(activeStreamMeta.bitrate / 1000)} kbps` : 'Adaptive Bitrate'}
+                  </p>
                 </div>
               )}
             </div>

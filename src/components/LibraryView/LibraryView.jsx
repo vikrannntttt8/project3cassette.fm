@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { usePlayer } from '../../context/PlayerContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useSettings } from '../../context/SettingsContext.jsx';
 import SongRow from '../HomeView/SongRow.jsx';
 import AddToPlaylistMenu from '../shared/AddToPlaylistMenu.jsx';
@@ -17,6 +18,8 @@ export default function LibraryView({ initialSection = 'playlists' }) {
   } = usePlayer();
 
   const { compactAlbums } = useSettings();
+  const { user, performFullSync, openAuthModal } = useAuth();
+  const [syncingYt, setSyncingYt] = useState(false);
 
   const [activeSection, setActiveSection]   = useState(initialSection);
   const [activePlaylist, setActivePlaylist] = useState(null);
@@ -281,11 +284,27 @@ export default function LibraryView({ initialSection = 'playlists' }) {
               )}
 
               <button
-                onClick={() => { setImportModalTab('youtube'); setIsImportModalOpen(true); }}
-                className="flex-1 flex items-center justify-center gap-2.5 px-4 py-3 rounded-2xl bg-[#141416] border border-white/10 hover:border-accent/50 hover:bg-[#18181a] transition-all group min-h-[48px] cursor-pointer"
+                onClick={async () => {
+                  if (!user) {
+                    openAuthModal('signin');
+                    return;
+                  }
+                  setSyncingYt(true);
+                  try {
+                    await performFullSync();
+                  } finally {
+                    setTimeout(() => setSyncingYt(false), 800);
+                  }
+                }}
+                disabled={syncingYt}
+                className="flex-1 flex items-center justify-center gap-2.5 px-4 py-3 rounded-2xl bg-[#141416] border border-white/10 hover:border-accent/50 hover:bg-[#18181a] transition-all group min-h-[48px] cursor-pointer disabled:opacity-60"
               >
-                <span className="material-symbols-outlined text-[20px] text-red-400">play_circle</span>
-                <span className="text-body-md font-semibold text-neutral-300 group-hover:text-white transition-colors">Sync YouTube</span>
+                <span className={`material-symbols-outlined text-[20px] text-red-400 ${syncingYt ? 'animate-spin' : ''}`}>
+                  {syncingYt ? 'sync' : 'play_circle'}
+                </span>
+                <span className="text-body-md font-semibold text-neutral-300 group-hover:text-white transition-colors">
+                  {syncingYt ? 'Syncing…' : user ? 'Sync YouTube' : 'Sign In to Sync'}
+                </span>
               </button>
 
               <button

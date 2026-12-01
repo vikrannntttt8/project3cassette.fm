@@ -123,6 +123,27 @@ function innertubeApiPlugin() {
           }
         }
 
+        // ── 0-pl. POST /api/playlist/create & /api/playlist/add ──────────
+        if ((pathname === '/api/playlist/create' || pathname === '/api/playlist/add') && req.method === 'POST') {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          try {
+            const body = await readJson();
+            const { createYouTubePlaylist, addToYouTubePlaylist } = await import('./src/services/innertube.js');
+            const result = pathname === '/api/playlist/create'
+              ? await createYouTubePlaylist(body.title, body.description, body.videoIds)
+              : await addToYouTubePlaylist(body.playlistId, body.videoId);
+            res.statusCode = 200;
+            res.end(JSON.stringify(result));
+            return;
+          } catch (err) {
+            console.error(`[API ${pathname}] Error:`, err);
+            res.statusCode = 500;
+            res.end(JSON.stringify({ success: false, error: err.message }));
+            return;
+          }
+        }
+
         // ── 0. POST/GET /api/playlist/import ─────────────────────────────
         if (pathname === '/api/playlist/import') {
           try {

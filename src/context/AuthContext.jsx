@@ -4,6 +4,7 @@ import {
   signOutYouTube,
   getSavedUserProfile,
   isUserLoggedIn,
+  fetchBackendSession,
   likeSongOnYouTube,
   removeLikeOnYouTube,
   fetchYouTubeLibrary,
@@ -25,27 +26,43 @@ export function AuthProvider({ children }) {
     setIsAuthModalOpen(true);
   }, []);
 
-  // Initialize saved session on boot
+  // Initialize saved session on boot & hydrate from backend (.yt_session.json)
   useEffect(() => {
-    try {
-      if (isUserLoggedIn()) {
-        const savedProfile = getSavedUserProfile();
-        setUser(savedProfile || {
-          id: 'yt_user',
-          name: 'YouTube Music Listener',
-          avatar: null,
-          isYouTubeAccount: true,
-        });
-        setSession({ loggedIn: true, provider: 'youtube' });
-      } else {
-        setUser(null);
-        setSession(null);
+    let mounted = true;
+    const initAuth = async () => {
+      try {
+        if (isUserLoggedIn()) {
+          const savedProfile = getSavedUserProfile();
+          if (mounted) {
+            setUser(savedProfile || {
+              id: 'yt_user',
+              name: 'YouTube Music Listener',
+              avatar: null,
+              isYouTubeAccount: true,
+              isLoggedIn: true,
+            });
+            setSession({ loggedIn: true, provider: 'youtube' });
+          }
+        }
+
+        // Always verify/hydrate live profile from backend session
+        const backendUser = await fetchBackendSession();
+        if (mounted && backendUser) {
+          setUser(backendUser);
+          setSession({ loggedIn: true, provider: 'youtube' });
+          setAuthSequence((s) => s + 1);
+        } else if (mounted && !isUserLoggedIn()) {
+          setUser(null);
+          setSession(null);
+        }
+      } catch (err) {
+        console.error('[Auth] Failed to restore YouTube session:', err);
+      } finally {
+        if (mounted) setLoading(false);
       }
-    } catch (err) {
-      console.error('[Auth] Failed to restore YouTube session:', err);
-    } finally {
-      setLoading(false);
-    }
+    };
+    initAuth();
+    return () => { mounted = false; };
   }, []);
 
   // Sign In with Google / YouTube
@@ -110,7 +127,10 @@ export function AuthProvider({ children }) {
   const syncPlaylists = useCallback(async () => {}, []);
   const recordHistory = useCallback(async () => {}, []);
   const fetchHistory = useCallback(async () => [], []);
-  const performFullSync = useCallback(async () => ({ success: true }), []);
+  const performFullSync = useCallback(async () => {
+    setAuthSequence((s) => s + 1);
+    return { success: true };
+  }, []);
 
   // Legacy compatibility fallbacks for smooth transition
   const signInWithEmail = useCallback(async () => {

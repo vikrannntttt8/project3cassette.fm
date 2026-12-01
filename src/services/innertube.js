@@ -307,8 +307,17 @@ function parseSongItem(item) {
   const rawTitle = typeof item.title === 'string' ? item.title : (item.title?.text || item.title || 'Unknown Title');
   
   const firstArtist = Array.isArray(item.artists) && item.artists.length > 0 ? item.artists[0] : null;
-  const artist = item.artists?.map((a) => a.name).filter(Boolean).join(', ') || item.author?.name || 'Unknown Artist';
-  const artistId = firstArtist?.channel_id || firstArtist?.id || undefined;
+  const flexRuns = item.flex_columns?.[1]?.title?.runs || [];
+  const flexArtistRun = flexRuns.find((r) => r.endpoint?.payload?.browseId?.startsWith('UC')) || flexRuns[0];
+  const flexArtistText = item.flex_columns?.[1]?.title?.text?.split('•')?.[0]?.trim() || '';
+
+  const artist = item.artists?.map((a) => a.name).filter(Boolean).join(', ')
+    || item.author?.name
+    || (typeof item.author === 'string' ? item.author : '')
+    || flexArtistRun?.text
+    || flexArtistText
+    || 'Unknown Artist';
+  const artistId = firstArtist?.channel_id || firstArtist?.id || flexArtistRun?.endpoint?.payload?.browseId || undefined;
 
   const album = item.album?.name || (typeof item.album === 'string' ? item.album : undefined);
   const albumId = item.album?.id || item.album?.browse_id || item.album?.browseId || item.album_id || undefined;

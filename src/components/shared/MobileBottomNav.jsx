@@ -116,11 +116,11 @@ export default function MobileBottomNav({ onOpenSearch }) {
           >
             {/* Active top LED indicator */}
             {tab.isActive && (
-              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-5 h-[2px] bg-[#FF5500] shadow-[0_0_8px_rgba(255,85,0,0.8)]" />
+              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-5 h-[2px] bg-accent" />
             )}
 
             <span
-              className={`material-symbols-outlined text-[21px] leading-none transition-transform ${tab.isActive ? 'text-[#FF5500]' : ''}`}
+              className={`material-symbols-outlined text-[21px] leading-none transition-transform ${tab.isActive ? 'text-accent' : ''}`}
               style={{ fontVariationSettings: tab.isActive ? "'FILL' 1" : "'FILL' 0" }}
             >
               {tab.icon}

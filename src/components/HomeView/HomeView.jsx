@@ -324,7 +324,7 @@ export default function HomeView() {
               onClick={() => setActiveChip(chip.id)}
               className={`px-3 py-1.5 rounded-lg font-mono text-[11px] uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 flex-shrink-0 min-h-[36px] cursor-pointer border ${
                 activeChip === chip.id
-                  ? 'bg-[#FF5500] text-black font-bold border-[#FF5500] shadow-[0_0_12px_rgba(255,85,0,0.3)]'
+                  ? 'bg-accent text-black font-bold border-accent shadow-sm'
                   : 'bg-[#121215] text-neutral-400 border-[#26262a] hover:text-white hover:border-[#3a3a40]'
               }`}
             >

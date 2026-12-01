@@ -358,7 +358,7 @@ export default function SettingsModal({ isOpen, onClose }) {
           <div className="px-4 py-3 border-b border-[#1d1d21] bg-[#101013] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {icon && (
-                <span className="material-symbols-outlined text-[18px] text-[#FF5500] flex-shrink-0">{icon}</span>
+                <span className="material-symbols-outlined text-[18px] text-white flex-shrink-0">{icon}</span>
               )}
               <div className="min-w-0">
                 <h4 className="font-mono text-[12px] font-bold uppercase tracking-wider text-white truncate">{title}</h4>
@@ -394,7 +394,7 @@ export default function SettingsModal({ isOpen, onClose }) {
           disabled={disabled}
           onClick={() => onChange(!checked)}
           className={`w-11 h-6 rounded-md transition-colors relative cursor-pointer flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed border ${
-            checked ? 'bg-[#FF5500] border-[#FF5500]' : 'bg-[#141418] border-[#2c2c32]'
+            checked ? 'bg-white border-white' : 'bg-[#141418] border-[#2c2c32]'
           }`}
           aria-pressed={checked}
         >
@@ -1367,21 +1367,10 @@ export default function SettingsModal({ isOpen, onClose }) {
               </p>
             </div>
           </div>
-
-          {!currentSubPage && (
-            <button
-              type="button"
-              onClick={dismissSettings}
-              className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 text-neutral-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer border border-white/10"
-              title="Close"
-            >
-              <span className="material-symbols-outlined text-[18px]">close</span>
-            </button>
-          )}
         </header>
 
         {/* Mobile Scrollable Area */}
-        <main className="flex-1 overflow-y-auto px-4 py-4 space-y-4 no-scrollbar pb-[max(2.5rem,env(safe-area-inset-bottom))] bg-[#0d0d0d]">
+        <main className="flex-1 overflow-y-auto px-4 py-4 space-y-4 no-scrollbar pb-[max(2.5rem,env(safe-area-inset-bottom))] bg-[#000000]">
           {currentSubPage ? (
             /* Subpage drill-down content */
             <div className="space-y-4 animate-fade-in">
@@ -1432,7 +1421,7 @@ export default function SettingsModal({ isOpen, onClose }) {
 
               {/* Preferences Categories List */}
               <div className="rounded-xl bg-[#0b0b0d] border border-[#242428] overflow-hidden divide-y divide-[#1a1a1e]">
-                {ALL_CATEGORIES.filter(c => c.id !== 'account').map((cat, idx) => (
+                {ALL_CATEGORIES.filter(c => c.id !== 'account').map((cat) => (
                   <button
                     key={cat.id}
                     type="button"
@@ -1440,16 +1429,13 @@ export default function SettingsModal({ isOpen, onClose }) {
                     className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.025] transition-colors group active:scale-[0.99]"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-[#141418] border border-[#26262a] flex items-center justify-center text-neutral-300 group-hover:text-[#FF5500] group-hover:border-[#FF5500]/40 transition-colors flex-shrink-0">
+                      <div className="w-8 h-8 rounded-lg bg-[#141418] border border-[#26262a] flex items-center justify-center text-neutral-300 group-hover:text-white group-hover:border-white/25 transition-colors flex-shrink-0">
                         <span className="material-symbols-outlined text-[18px]">{cat.icon}</span>
                       </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] text-[#FF5500] font-bold">0{idx + 1}</span>
-                          <h3 className="text-[13.5px] font-semibold text-white truncate leading-tight">
-                            {cat.label}
-                          </h3>
-                        </div>
+                        <h3 className="text-[13.5px] font-semibold text-white truncate leading-tight">
+                          {cat.label}
+                        </h3>
                         <p className="text-[11.5px] text-neutral-500 mt-0.5 line-clamp-1">
                           {cat.description}
                         </p>

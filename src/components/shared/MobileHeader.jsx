@@ -37,7 +37,7 @@ export default function MobileHeader({ onSearchClick }) {
         <span className="font-cassette text-[21px] text-white tracking-tight leading-none group-hover:text-accent transition-colors">
           cassette.fm
         </span>
-        <span className="w-2 h-2 rounded-full bg-[#FF5500] shadow-[0_0_8px_rgba(255,85,0,0.7)]" />
+        <span className="w-1.5 h-1.5 rounded-full bg-accent" />
       </button>
 
       {/* Right actions: Search + Account + Settings */}

@@ -138,7 +138,7 @@ class YouTubeInnerTube(private val auth: AuthManager) {
             }
         }
         if (quickPicks.isEmpty()) {
-            quickPicks.addAll(search("top hits songs").songs.take(16))
+            quickPicks.addAll(search("top hits songs", "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D").songs.take(16))
         }
 
         return HomeFeed(quickPicks = quickPicks, listenAgain = listenAgain, shelves = shelves)
@@ -163,7 +163,7 @@ class YouTubeInnerTube(private val auth: AuthManager) {
             val itemsArr = carousel.optJSONArray("contents") ?: continue
             val lower = title.lowercase()
 
-            if (lower.contains("quick picks") || lower.contains("trending songs for you")) {
+            if (lower.contains("quick picks") || lower.contains("trending songs") || lower.contains("song mixes") || lower.contains("daily discover")) {
                 for (j in 0 until itemsArr.length()) {
                     val item = itemsArr.optJSONObject(j) ?: continue
                     val track = parseResponsiveItem(item.optJSONObject("musicResponsiveListItemRenderer"))
@@ -183,6 +183,11 @@ class YouTubeInnerTube(private val auth: AuthManager) {
                     val twoRow = item.optJSONObject("musicTwoRowItemRenderer")
                     if (twoRow != null) {
                         parseTwoRowShelfItem(twoRow)?.let { shelfList.add(it) }
+                    } else {
+                        val resp = parseResponsiveItem(item.optJSONObject("musicResponsiveListItemRenderer"))
+                        if (resp != null && quickPicks.none { it.id == resp.id }) {
+                            quickPicks.add(resp)
+                        }
                     }
                 }
                 if (shelfList.isNotEmpty()) shelves.add(title to shelfList)
@@ -190,8 +195,10 @@ class YouTubeInnerTube(private val auth: AuthManager) {
         }
     }
 
-    suspend fun search(query: String): SearchResults {
-        val json = postWeb("search", JSONObject().put("query", query)) ?: return SearchResults()
+    suspend fun search(query: String, params: String? = null): SearchResults {
+        val reqBody = JSONObject().put("query", query)
+        if (!params.isNullOrBlank()) reqBody.put("params", params)
+        val json = postWeb("search", reqBody) ?: return SearchResults()
         val songs = mutableListOf<Track>()
         val albums = mutableListOf<ShelfItem>()
         val artists = mutableListOf<ShelfItem>()
